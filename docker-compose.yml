@@ -1,0 +1,13 @@
+services:
+  copilot-stats:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - copilot_stats_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  copilot_stats_data:

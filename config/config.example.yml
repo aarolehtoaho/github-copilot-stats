@@ -1,0 +1,41 @@
+app:
+  username: your-github-username
+
+data_source:
+  provider: personal_billing
+  personal_billing:
+    sync_interval: 6h
+    include_premium_requests: true
+    include_ai_credits: true
+  organisation:
+    scope: organisation
+    organisation: null
+    enterprise: null
+    sync_interval: 24h
+    backfill_days: 365
+  opentelemetry:
+    enabled: false
+    content_capture: false
+    require_authentication: true
+    accepted_clock_skew_seconds: 300
+    retention_days: 0
+
+stats:
+  history:
+    period: 30
+
+card:
+  theme: dark
+  layout: default
+  show_updated_at: true
+  sections:
+    models: true
+    token_usage: true
+    billing: true
+    languages: true
+    agent_activity: true
+
+api:
+  public_json:
+    enabled: true
+  cache_ttl_seconds: 300
