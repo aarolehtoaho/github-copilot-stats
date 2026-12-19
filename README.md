@@ -1,247 +1,264 @@
 # Copilot Stats
 
-A self-hosted GitHub Copilot usage statistics card for your GitHub profile README.
+A self-hosted GitHub Copilot statistics card for your GitHub profile README.
 
-Copilot Stats fetches per-user usage reports from GitHub's Copilot Usage Metrics REST API, stores historical data locally, and renders configurable SVG cards that you can embed in a GitHub README.
+Copilot Stats supports three independent data providers. Choose exactly one during setup. Each provider has its own authentication, collection process, available metrics, and update schedule. The application uses a shared internal interface, but it does not pretend that the providers expose identical data. The SVG card is generated dynamically from the metrics available from the selected provider.
 
-> **Important eligibility requirement:** This project uses GitHub's organization- or enterprise-scoped Copilot Usage Metrics API. It does not retrieve personal Copilot statistics for arbitrary GitHub accounts. You must have access to an organization or enterprise that has Copilot usage metrics enabled, and your token must have permission to read those metrics.
+## Choose a data provider
+
+### 1. Personal Billing API (recommended for personal accounts)
+
+For individual GitHub accounts, including eligible Copilot Pro / Student accounts, use GitHub's personal billing usage endpoints.
+
+Potential metrics depend on the response returned by GitHub:
+
+- AI credit usage and billable quantities.
+- Model names and model-level usage.
+- Input and output tokens.
+- Image input and output tokens, when returned.
+- Cache read and cache write tokens.
+- Gross, discounted, and net quantities and amounts.
+- Monthly usage history available through the endpoint.
+
+This provider is the default recommendation for personal accounts. GitHub may return zero net cost when usage is fully discounted by a subscription or benefit. Gross usage and net billed amount are different measurements and must be displayed separately.
+
+Personal billing endpoints:
+
+- `GET /users/{username}/settings/billing/ai_credit/usage`
+- `GET /users/{username}/settings/billing/premium_request/usage`
+- `GET /users/{username}/settings/billing/usage`
+
+The exact supported query parameters, response fields, API version, account eligibility, and token permissions must be checked against the current GitHub REST API documentation during implementation. The documented fine-grained token permission for personal billing usage is `Plan: read`. Do not assume every Copilot plan or benefit returns every field.
+
+### 2. Organisation / Enterprise Copilot Usage Metrics API
+
+For eligible organizations and enterprises with Copilot usage metrics enabled and the required role/token permissions.
+
+Depending on report type and API coverage, available metrics can include:
+
+- Per-user daily and rolling 28-day usage.
+- User-initiated interactions and code-generation activity.
+- Code acceptance activity and lines-of-code metrics.
+- Language, model, feature, IDE, client, CLI, and agent breakdowns.
+- Custom agent, MCP, plugin, skill, and slash-command usage where included in the report schema.
+- Pull request metrics where included in the report schema.
+
+Organization and enterprise reports are separate from personal billing reports. They are often delivered as NDJSON files through short-lived download URLs. The application must download those files promptly, parse them line by line, and filter records to the configured GitHub user before persistence.
+
+This provider is not required for personal accounts. Do not tell personal Copilot Pro users to create an organization just to use Copilot Stats.
+
+### 3. VS Code OpenTelemetry
+
+For users who use GitHub Copilot in a compatible VS Code environment and want event-level Chat/Agent telemetry.
+
+Depending on the VS Code version, Copilot extension, active harness, and emitted event attributes, available metrics can include:
+
+- Chat and Agent model requests.
+- Input, output, and cached token counts when emitted.
+- Model names.
+- Agent sessions and turns.
+- Tool calls and their duration.
+- Agent edit/change events.
+- Added and removed lines where emitted.
+
+OpenTelemetry is a forward-looking event stream. It does not retrieve historical Copilot activity from before telemetry was enabled. Each VS Code installation or profile that should contribute data must be configured to export telemetry to the same Copilot Stats instance. Settings and event names can change; the implementation must validate against current official VS Code documentation and real fixture payloads.
+
+OpenTelemetry does not guarantee visibility into every ordinary inline completion acceptance. Do not claim full inline-completion analytics unless the active VS Code/Copilot telemetry contract explicitly provides those events.
+
+## Provider comparison
+
+| Provider | Best suited for | Collection model | Historical data |
+|---|---|---|---|
+| Personal Billing API | Personal GitHub accounts | Scheduled API polling | Whatever history GitHub exposes through billing endpoints |
+| Organisation / Enterprise API | Eligible managed accounts | Scheduled API polling and report downloads | Bounded by GitHub's report availability |
+| OpenTelemetry | VS Code Chat/Agent activity | Events exported during use | Starts when telemetry collection is enabled |
+
+Only one provider is active per installation. The providers share an application interface, not a common set of guaranteed metrics. The card displays only metrics supported by the selected provider and present in the collected data. An unavailable metric is omitted or explicitly marked unavailable, never shown as zero by assumption.
 
 ## Features
 
-- Self-hosted. You deploy and operate your own instance.
-- GitHub Copilot usage metrics fetched from the official GitHub REST API.
-- Per-user reporting, filtered to the configured GitHub username.
-- Local historical storage, with configurable display periods.
-- SVG cards suitable for GitHub profile READMEs.
-- JSON endpoint for raw normalized statistics.
-- YAML configuration for metrics, sections, language/model/client filters, themes, and layout.
-- Scheduled synchronization and manual refresh.
-- Docker-based deployment.
-- No central account or hosted service required.
+- Self-hosted. You fork and deploy your own instance.
+- Three selectable, independent data providers.
+- Shared provider interface and normalized storage contract.
+- Provider-specific metric capabilities and card sections.
+- Configurable history periods, filters, themes, and layouts.
+- Dynamic SVG card for GitHub profile READMEs.
+- JSON endpoint for normalized statistics, with sensitive fields excluded.
+- Scheduled synchronization for API providers and event ingestion for OpenTelemetry.
+- Docker Compose deployment and persistent local database.
+- No central SaaS account required.
 
-The exact metrics available depend on the report type and the fields GitHub returns. Missing or unsupported fields are omitted or shown as unavailable, never fabricated.
-
-## Preview
-
-Add your deployed card to a README:
+## Preview / embed
 
 ```markdown
 ![GitHub Copilot Stats](https://YOUR-INSTANCE.example.com/YOUR_GITHUB_USERNAME)
 ```
 
-You can also use the explicit SVG route:
+Or use the explicit SVG route:
 
 ```markdown
 ![GitHub Copilot Stats](https://YOUR-INSTANCE.example.com/YOUR_GITHUB_USERNAME.svg)
 ```
 
-## Requirements
-
-- A GitHub organization or enterprise with Copilot usage metrics enabled.
-- A GitHub account with permission to view that organization's Copilot metrics.
-- A fine-grained personal access token (or another supported token type) with the required read permission.
-- Docker Engine and Docker Compose for the recommended deployment, or Python 3.12+ for local development.
-- A host with persistent storage. The database must survive container restarts and redeployments.
-
-GitHub's current documentation lists the relevant fine-grained token permission as **Organization Copilot metrics: read** for organization reports. Enterprise reports require the corresponding enterprise-level permission. Classic PATs and OAuth app tokens have scope requirements documented by GitHub. See the official documentation linked below.
+The card is generated from the selected provider's capabilities. Different providers can therefore produce different card sections while retaining a consistent visual style.
 
 ## Quick start
 
-### 1. Fork this repository
+### 1. Fork and clone
 
-1. Open the repository on GitHub.
-2. Select **Fork**.
-3. Choose your GitHub account as the destination.
-4. Keep the fork public if you want to share your changes, or private if you prefer.
-5. Clone your fork:
+1. Fork this repository to your GitHub account.
+2. Clone your fork:
 
    ```bash
    git clone https://github.com/YOUR_GITHUB_USERNAME/copilot-stats.git
    cd copilot-stats
    ```
 
-### 2. Create a GitHub token
+3. Copy the environment template:
 
-Create a fine-grained personal access token in GitHub settings.
+   ```bash
+   cp .env.example .env
+   ```
 
-1. Open **Settings → Developer settings → Personal access tokens → Fine-grained tokens**.
-2. Select **Generate new token**.
-3. Set the resource owner to the organization whose Copilot metrics you want to read.
-4. Grant the token access to the required organization.
-5. Under organization permissions, grant **Copilot metrics: Read**.
-6. Set an expiration date that suits your security policy.
-7. Generate the token and copy it immediately.
+### 2. Select one provider
 
-The token owner must have permission to view the organization's Copilot metrics. Creating a token does not grant access that the account itself does not have.
+Set `DATA_PROVIDER` in `.env` or in the deployment environment. Supported values:
 
-For enterprise-scoped reports, use the appropriate enterprise permission and endpoint configuration described in GitHub's documentation.
+- `personal_billing`
+- `organisation`
+- `opentelemetry`
 
-### 3. Configure environment variables
-
-Copy the example file:
-
-```bash
-cp .env.example .env
-```
-
-Edit `.env` and set at least:
+Example for a personal account:
 
 ```dotenv
-GITHUB_TOKEN=github_pat_REPLACE_ME
-GITHUB_ORG=your-organization
+DATA_PROVIDER=personal_billing
 GITHUB_USERNAME=your-github-username
+GITHUB_TOKEN=github_pat_REPLACE_ME
 ```
 
-Never commit `.env`. The repository includes `.env` in `.gitignore`.
+Create a fine-grained personal access token with the minimum documented permission required by the personal billing endpoint, currently `Plan: read`. Set the token's resource owner to your own account where GitHub requires it. Confirm the current endpoint-specific permission requirements in GitHub's documentation before deployment.
 
-For a hosted deployment, add these values as secrets/environment variables in the hosting provider instead of uploading `.env`.
+For `organisation`, configure the organization or enterprise identifier and the appropriate token/role permissions. See `docs/providers/organisation.md`.
 
-See `.env.example` for every supported variable and its default.
+For `opentelemetry`, configure the collector endpoint and a per-instance or per-device ingestion credential. Then configure each VS Code environment to export OTLP data to that endpoint. See `docs/providers/opentelemetry.md`.
 
-### 4. Configure the card
+Do not enable multiple providers in one installation. Provider selection is explicit and validated at startup.
 
-Copy the example configuration if the repository does not already provide an active config:
+### 3. Configure the card
+
+Copy the public configuration template if needed:
 
 ```bash
 cp config/config.example.yml config/config.yml
 ```
 
-Edit `config/config.yml`.
+Configure the history period, visible sections, metric filters, theme, layout, and cache settings. Provider-specific settings belong under their provider section. Secrets belong in environment variables, never in the public YAML file.
 
-For example, set the displayed history period:
+`all` means all history successfully collected and retained by this installation, subject to the selected provider's source history limits. For OpenTelemetry, it starts at the time collection begins.
 
-```yaml
-stats:
-  history:
-    period: 28
-```
-
-Supported period values are defined by the application configuration schema. The intended built-in choices are `7`, `14`, `28`, `90`, `180`, `365`, and `all`. `all` means all history successfully collected and retained by your instance. GitHub's API history availability is limited, so `all` is not unlimited historical access.
-
-You can also configure hidden metrics, ignored languages, models, features and clients, card theme, layout, and visible sections. See `config/config.example.yml` and the configuration reference in the implementation guide.
-
-### 5. Start the application
-
-With Docker Compose:
+### 4. Deploy
 
 ```bash
 docker compose up -d --build
-```
-
-Check the health endpoint:
-
-```bash
 curl http://localhost:8000/health
 ```
 
-Open the card:
+Use a persistent volume for the database. Configure HTTPS for public deployments. See `docs/DEPLOYMENT.md`.
 
-```text
-http://localhost:8000/YOUR_GITHUB_USERNAME
-```
+### 5. Embed the card
 
-The first synchronization can take longer because the application may need to import historical daily reports. Follow the logs:
-
-```bash
-docker compose logs -f
-```
-
-### 6. Add the card to your GitHub profile
-
-Open the repository named exactly `YOUR_GITHUB_USERNAME` in your GitHub account. Edit its `README.md` and add:
+Add this to the profile README repository named after your GitHub username:
 
 ```markdown
 ![GitHub Copilot Stats](https://YOUR-DEPLOYED-DOMAIN/YOUR_GITHUB_USERNAME)
 ```
 
-Replace the URL with the public URL of your deployment. Ensure the deployment is reachable over HTTPS.
+## Configuration overview
 
-## Deploying your own instance
+The public YAML config controls presentation and non-secret behavior. Environment variables control secrets and deployment-specific values.
 
-The repository is designed for self-hosting. The recommended deployment is Docker Compose on a VPS or another host with persistent storage.
+Example:
 
-A supported platform-specific deployment guide should be maintained in `docs/deployment/`. Before choosing a platform, verify that it supports:
-- A persistent disk/volume mounted for the SQLite database.
-- A continuously running web service.
-- A scheduled worker or scheduler process, or an external scheduler that calls the application's protected sync endpoint.
-- HTTPS and configurable environment variables.
+```yaml
+app:
+  username: your-github-username
 
-Do not deploy SQLite on an ephemeral filesystem. Data will be lost when the platform replaces the container.
+data_source:
+  provider: personal_billing
 
-## Configuration
+stats:
+  history:
+    period: 30
 
-The public configuration file is `config/config.yml`. It controls presentation and data selection, not secrets.
+card:
+  theme: dark
+  layout: default
+  show_updated_at: true
+  sections:
+    models: true
+    token_usage: true
+    billing: true
+    languages: true
+    agent_activity: true
+```
 
-Typical settings include:
-
-- Reporting period: 7, 14, 28, 90, 180, 365 days, or all locally retained history.
-- Metrics: show or hide individual summary metrics.
-- Sections: languages, models, features, IDEs, clients, CLI, agents, pull requests, and other fields supported by the selected report.
-- Filters: ignored or included languages, models, features, IDEs, and clients.
-- Appearance: dark/light theme, custom colors, compact/default/full layout.
-- Card metadata: display name, title, footer, update timestamp, and reporting period.
-- Cache and synchronization behavior where safe to expose as non-secret configuration.
-
-The application must validate configuration at startup and report unknown keys clearly. Environment variables take precedence for secrets and deployment-specific values.
+The example sections are capability-gated. A section appears only when the selected provider supports it and usable data exists. The implementation must document the exact schema in `config/config.example.yml` and `docs/CONFIGURATION.md`.
 
 ## Routes
 
-The default route design is:
-
 | Route | Description |
 |---|---|
-| `/{username}` | SVG card, suitable for Markdown image embedding |
+| `/{username}` | SVG card |
 | `/{username}.svg` | Explicit SVG card |
-| `/api/{username}` | Normalized JSON statistics |
-| `/health` | Liveness/readiness information without secrets |
-| `/docs` | FastAPI OpenAPI documentation, configurable for production |
+| `/api/{username}` | Normalized JSON statistics and capability metadata |
+| `/health` | Health status without secrets |
+| `/ready` | Readiness including provider initialization status, without secrets |
+| `/metrics/otlp/v1/metrics` | OpenTelemetry ingestion endpoint, only when that provider is selected |
 
-The instance is intended for one configured GitHub user and one configured organization/enterprise. A multi-user public hosting service is outside the initial scope.
+The initial product is a single-user self-hosted instance. It is not a public multi-tenant SaaS. The configured username must match the identity validated by the selected provider where the provider supports identity verification.
 
-## Data and privacy
+## Data, privacy, and security
 
-- The GitHub token is a secret and must never appear in SVG output, JSON responses, logs, exception traces, or client-side code.
-- The application stores only the metrics needed to render cards and support configured history.
-- The application should not store signed report download URLs after downloading the report.
-- The application should not expose raw organization-wide reports. It must filter records to `GITHUB_USERNAME` before persistence or API response.
-- The JSON and SVG routes are public by default because GitHub README image embedding requires public access. Do not expose private or sensitive fields.
-- Provide a configuration option to disable public JSON output while leaving the SVG route enabled.
-- Use HTTPS in production.
-- Back up the database if historical continuity matters.
+- Never expose GitHub tokens, ingestion credentials, OTLP headers, signed report URLs, or raw provider payloads through public routes or logs.
+- Do not collect prompt or response content. OpenTelemetry content capture must be disabled by default and the application must reject or discard content attributes unless an explicit future feature is designed with clear consent.
+- Filter organization reports to the configured user before persistence.
+- Store only the metric fields required for history and rendering.
+- Public SVG output must contain only aggregate statistics approved for display.
+- Public JSON output must be configurable and must exclude secrets and sensitive raw events.
+- Use HTTPS and rotate credentials if exposed.
+- Persist the database volume and back it up if history matters.
+- Authenticate and rate-limit the OpenTelemetry ingestion endpoint. Do not expose an unauthenticated write endpoint.
 
-## API limitations
+## Important metric semantics
 
-GitHub's Copilot Usage Metrics API is not a public personal-account analytics API. It is scoped to an organization or enterprise and requires the appropriate role and token permissions.
-
-Per-user reports are available as downloadable NDJSON reports. The REST endpoint returns short-lived download URLs; the application must download the report promptly and parse the NDJSON. The daily per-user endpoint supports historical dates within GitHub's documented availability window. The 28-day endpoint provides a rolling report, not arbitrary unlimited history.
-
-Some metrics and breakdowns are only present in particular report types. Some fields can be null, absent, or empty. The application must preserve this distinction and never treat missing data as zero unless the metric definition explicitly supports that interpretation.
+- Gross usage, discounts, net quantity, and net billed amount are distinct. A zero net amount does not mean zero usage.
+- Token input, output, image, cache-read, and cache-write counts must remain separate.
+- Billing reports may aggregate usage by model and month. Do not infer request counts from token totals.
+- Organisation reports and personal billing reports have different semantics. Do not combine their totals as if they were equivalent.
+- OpenTelemetry event counts are not necessarily equivalent to GitHub billing request counts.
+- Missing, unsupported, null, and zero values must remain distinct.
+- Provider-specific history boundaries must be visible in the API and card metadata.
 
 ## Development
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
-cp .env.example .env
+pip install -e "[dev]"
 pytest
 uvicorn app.main:app --reload
 ```
 
-The exact commands should match the project's `pyproject.toml` and Docker configuration.
+See `AGENT_IMPLEMENTATION_GUIDE.txt` for the complete implementation contract, phases, data model, API requirements, security rules, and tests.
 
-## Documentation
+## Official documentation
 
-- [Implementation and AI agent guide](AGENT_IMPLEMENTATION_GUIDE.txt)
-- [GitHub Copilot Usage Metrics REST API](https://docs.github.com/en/rest/copilot/copilot-usage-metrics)
+- [GitHub REST API: Billing](https://docs.github.com/en/rest/billing/usage)
+- [GitHub REST API: Copilot Usage Metrics](https://docs.github.com/en/rest/copilot/copilot-usage-metrics)
 - [Copilot usage metrics fields](https://docs.github.com/en/copilot/reference/copilot-usage-metrics/metrics-api-fields)
-- [Example report schemas](https://docs.github.com/en/copilot/reference/copilot-usage-metrics/example-schema)
-- [Usage metrics coverage and requirements](https://docs.github.com/en/copilot/reference/copilot-usage-metrics/usage-metrics-coverage)
+- [Copilot usage metrics example schemas](https://docs.github.com/en/copilot/reference/copilot-usage-metrics/example-schema)
+- [VS Code telemetry](https://code.visualstudio.com/docs/copilot/advanced#_telemetry)
+- [VS Code settings reference](https://code.visualstudio.com/docs/configure/settings)
+- [OpenTelemetry OTLP specification](https://opentelemetry.io/docs/specs/otlp/)
 
-## Contributing
-
-Issues and pull requests are welcome. Keep API parsing tolerant of new fields, add tests for every supported report field, and update the documentation when configuration or behavior changes.
-
-## License
-
-Choose and add a license before publishing the repository. MIT is a reasonable option if you want others to fork, modify, and self-host the project.
+API behavior, permissions, endpoint paths, and telemetry attributes can change. Verify the current official documentation during implementation and record the checked API version and date in `docs/API_COMPATIBILITY.md`.
