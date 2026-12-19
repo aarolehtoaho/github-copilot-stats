@@ -29,3 +29,37 @@ Validate the public configuration and environment:
 ```bash
 .venv/bin/python scripts/validate_config.py
 ```
+
+## Personal billing collection
+
+`data_source.personal_billing` controls non-secret collection settings:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `sync_interval` | `6h` | Minimum interval between attempts. Accepts positive integers followed by `m`, `h`, or `d`, from one hour through 365 days. |
+| `include_ai_credits` | `true` | Collect the AI-credit usage report and any available token categories. |
+| `include_premium_requests` | `true` | Collect the separate premium-request report. |
+| `include_total_usage` | `false` | Opt into the enhanced-billing total usage endpoint; retain Copilot products only. |
+| `backfill_months` | `24` | Collect between 1 and 24 monthly periods, including the current month. |
+
+At least one report must be enabled. Successful historical months are refreshed after seven days; the current month is fetched on every due invocation. Failed months do not advance their checkpoints. Collection does not manufacture daily records from monthly totals.
+
+Apply the schema, then invoke the manual collector from the project root:
+
+```bash
+alembic upgrade head
+python -m scripts.sync_once
+```
+
+`python -m scripts.sync_once --force` bypasses the installation's attempt interval, not the seven-day historical refresh policy. Schedule repeated CLI invocations using your deployment's scheduler. The web application does not yet start an automatic collection worker. The CLI exits with `0` on success or an early skip, `2` for a partial result, and `1` on failure.
+
+For Docker Compose, the image includes the migration configuration and collector:
+
+```bash
+docker compose exec copilot-stats alembic upgrade head
+docker compose exec copilot-stats python -m scripts.sync_once
+```
+
+The token must identify the configured `GITHUB_USERNAME`; collection validates this through `/user` and validates user-bearing billing reports case-insensitively. Existing provider history is retained, but changing the billing username in a populated installation is rejected. Use a separate database or an explicit backed-up reset rather than mixing account history.
+
+Gross, discounted, and net amounts and quantities are separate. Premium-request and total-usage metrics have their own keys and must not be added to AI-credit report totals. Amounts use `source_amount`, since the verified report schema does not specify a currency. Missing fields are omitted, including grouped totals with missing contributors; verified zeros remain zero. Successful refreshes replace obsolete fields, while failed reports retain their previous observations.

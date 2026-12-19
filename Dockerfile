@@ -9,6 +9,8 @@ COPY pyproject.toml README.md ./
 COPY app ./app
 COPY config ./config
 COPY data ./data
+COPY scripts ./scripts
+COPY alembic.ini ./
 
 RUN pip install --no-cache-dir .
 

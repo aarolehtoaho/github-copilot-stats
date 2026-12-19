@@ -1,0 +1,14 @@
+.env
+.env.*
+.git
+.kilo
+.venv
+agents
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+**/__pycache__
+**/*.pyc
+data/*.db*
+config/config.yml

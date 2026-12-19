@@ -30,6 +30,8 @@ DIMENSIONS = frozenset(
         "agent",
         "unit_type",
         "currency",
+        "report_type",
+        "price_per_unit",
     }
 )
 PROVENANCE_FIELDS = frozenset(

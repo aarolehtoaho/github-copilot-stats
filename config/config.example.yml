@@ -7,6 +7,9 @@ data_source:
     sync_interval: 6h
     include_premium_requests: true
     include_ai_credits: true
+    # Supplemental enhanced-billing report, with separate non-additive metrics.
+    include_total_usage: false
+    backfill_months: 24
   organisation:
     scope: organisation
     organisation: null

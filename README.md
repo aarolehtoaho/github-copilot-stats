@@ -163,6 +163,15 @@ docker compose up -d --build
 curl http://localhost:8000/health
 ```
 
+For the implemented personal billing collector, initialize the database and collect reports:
+
+```bash
+docker compose exec copilot-stats alembic upgrade head
+docker compose exec copilot-stats python -m scripts.sync_once
+```
+
+Collection is currently an explicit CLI operation, not an automatic web-startup task. Schedule repeated invocations for updates; the default six-hour attempt interval and historical checkpoints prevent unnecessary polling. See `docs/CONFIGURATION.md` for backfill and optional report settings. The provider is tested with documentation-derived fixtures; live account eligibility and real captured reports remain validation prerequisites before relying on it in production. Rendering and public statistics routes remain later roadmap phases.
+
 Use a persistent volume for the database. Configure HTTPS for public deployments. See `docs/DEPLOYMENT.md`.
 
 ### 5. Embed the card

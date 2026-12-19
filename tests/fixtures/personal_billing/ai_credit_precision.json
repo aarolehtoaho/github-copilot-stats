@@ -1,0 +1,28 @@
+{
+  "timePeriod": {"year": 2026},
+  "user": "MONALISA",
+  "usageItems": [
+    {
+      "product": "Copilot",
+      "sku": "AI Credits",
+      "model": "Vendor / Model: Experimental",
+      "unitType": "credits",
+      "pricePerUnit": 0.123456789012345678901234567890,
+      "grossQuantity": 123456789012345678901234567890.123456789012345678901234567890,
+      "grossAmount": null,
+      "discountAmount": 0,
+      "tokenInput": 123456789012345678901234567890,
+      "repositoryName": "private-repo"
+    },
+    {
+      "product": "Copilot",
+      "sku": "AI Credits",
+      "model": "Vendor / Model: Experimental",
+      "unitType": "credits",
+      "pricePerUnit": 0.12345678901234567890123456789,
+      "grossQuantity": 0.000000000000000000000000000001,
+      "netAmount": 0,
+      "tokenInput": 1
+    }
+  ]
+}

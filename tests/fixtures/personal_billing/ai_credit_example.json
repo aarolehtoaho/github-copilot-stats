@@ -1,0 +1,25 @@
+{
+  "timePeriod": {"year": 2026, "month": 12},
+  "user": "monalisa",
+  "usageItems": [
+    {
+      "product": "Copilot",
+      "sku": "AI Credits",
+      "model": "GPT-5",
+      "unitType": "credits",
+      "pricePerUnit": 0.01,
+      "grossQuantity": 100,
+      "grossAmount": 1,
+      "discountQuantity": 0,
+      "discountAmount": 0,
+      "netQuantity": 100,
+      "netAmount": 1,
+      "tokenInput": 300,
+      "tokenOutput": 120,
+      "tokenImageInput": 10,
+      "tokenImageOutput": 5,
+      "tokenCacheRead": 80,
+      "tokenCacheWrite": 20
+    }
+  ]
+}

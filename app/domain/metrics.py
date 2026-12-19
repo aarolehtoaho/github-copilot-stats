@@ -88,7 +88,37 @@ METRIC_REGISTRY = MetricRegistry(
         MetricDefinition(
             key="billing.premium_requests.quantity",
             label="Premium request quantity",
-            description="Quantity explicitly reported by the premium request endpoint.",
+            description="Gross quantity explicitly reported by the premium request endpoint.",
+            unit=None,
+            provider_ids=frozenset({ProviderId.PERSONAL_BILLING}),
+        )
+    ]
+    + [
+        MetricDefinition(
+            key=f"billing.premium_requests.{kind}_quantity",
+            label=f"Premium requests: {kind}",
+            description=f"Source-reported {kind} premium request quantity.",
+            unit=None,
+            provider_ids=frozenset({ProviderId.PERSONAL_BILLING}),
+        )
+        for kind in ("discount", "net")
+    ]
+    + [
+        MetricDefinition(
+            key=f"billing.{report}.amount.{kind}",
+            label=f"{report.replace('_', ' ').title()} amount: {kind}",
+            description=f"Source-reported {kind} {report} amount; not additive with AI credits.",
+            unit=None,
+            provider_ids=frozenset({ProviderId.PERSONAL_BILLING}),
+        )
+        for report in ("premium_requests", "usage")
+        for kind in ("gross", "discount", "net")
+    ]
+    + [
+        MetricDefinition(
+            key="billing.usage.quantity",
+            label="Copilot billing usage quantity",
+            description="Copilot quantity from total billing; not additive with other reports.",
             unit=None,
             provider_ids=frozenset({ProviderId.PERSONAL_BILLING}),
         )

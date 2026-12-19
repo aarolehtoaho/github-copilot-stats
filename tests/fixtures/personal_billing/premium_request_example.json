@@ -1,0 +1,19 @@
+{
+  "timePeriod": {"year": 2026, "month": 12},
+  "user": "monalisa",
+  "usageItems": [
+    {
+      "product": "Copilot",
+      "sku": "Premium Requests",
+      "model": "Auto / Fusion (preview)",
+      "unitType": "requests",
+      "pricePerUnit": 0.04,
+      "grossQuantity": 100,
+      "grossAmount": 4,
+      "discountQuantity": 25,
+      "discountAmount": 1,
+      "netQuantity": 75,
+      "netAmount": 3
+    }
+  ]
+}

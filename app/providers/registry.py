@@ -1,5 +1,6 @@
 from collections.abc import Callable, Mapping
 
+from app.config.schema import PersonalBillingConfig
 from app.providers.base import Provider, ProviderError, ProviderErrorCode
 from app.settings import AppSettings, ProviderId
 
@@ -26,3 +27,10 @@ class ProviderRegistry:
             raise ProviderError(ProviderErrorCode.CONFIGURATION) from None
         await provider.validate_configuration()
         return provider
+
+    # Adapter imports stay lazy so inactive providers have no setup or network side effects.
+    from app.providers.personal_billing.provider import PersonalBillingProvider
+
+    return ProviderRegistry(
+        {ProviderId.PERSONAL_BILLING: lambda settings: PersonalBillingProvider(settings, config)}
+    )

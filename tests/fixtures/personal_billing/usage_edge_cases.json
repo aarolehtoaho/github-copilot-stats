@@ -1,0 +1,50 @@
+{
+  "usageItems": [
+    {
+      "date": "2026-12-01",
+      "product": "Copilot",
+      "sku": "AI Credits",
+      "quantity": 2,
+      "unitType": "credits",
+      "pricePerUnit": 0.01,
+      "grossAmount": 0.02,
+      "discountAmount": null,
+      "netAmount": 0,
+      "repositoryName": "private-owner/private-repository",
+      "prompt": "private prompt"
+    },
+    {
+      "date": "2026-12-31T23:59:59Z",
+      "product": "Copilot",
+      "sku": "AI Credits",
+      "quantity": 3,
+      "unitType": "credits",
+      "pricePerUnit": 0.0100,
+      "grossAmount": 0.03,
+      "repositoryName": "another-private-repository"
+    },
+    {
+      "date": "2026-12-15",
+      "product": "cOpIlOt Premium",
+      "sku": "Premium Requests",
+      "quantity": 1,
+      "unitType": "requests"
+    },
+    {
+      "date": "2026-12-15",
+      "product": "Actions",
+      "sku": "Linux",
+      "quantity": 500,
+      "unitType": "minutes",
+      "grossAmount": 20
+    },
+    {
+      "date": "2026-12-15",
+      "product": "CopilotOther",
+      "sku": "Not Copilot",
+      "quantity": 100,
+      "unitType": "requests"
+    }
+  ],
+  "content": "private response content"
+}

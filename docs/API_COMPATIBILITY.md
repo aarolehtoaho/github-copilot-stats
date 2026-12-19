@@ -15,7 +15,7 @@ This file records only contracts checked from official documentation. Contracts 
 | Personal billing history | User AI-credit and premium-request reports document up to 24 months of accessible data | [Billing usage](https://docs.github.com/en/rest/billing/usage?apiVersion=2026-03-10) |
 | Personal AI-credit fields | Year/month/day, user, product, SKU, model, unit type, gross/discount/net quantities and amounts, and token categories | [Billing usage](https://docs.github.com/en/rest/billing/usage?apiVersion=2026-03-10) |
 
-Known personal-account candidate permission is `Plan: read`, but the exact permission is endpoint-specific and must be confirmed in the live endpoint documentation before implementation.
+Re-verified for Phase 4: all three personal billing endpoints document `Plan` user permission (read) for fine-grained PATs and GitHub App user access tokens. Token/account eligibility must still be validated on a live account before production use.
 
 Personal billing endpoints are not applicable to Copilot licenses billed through an organization or enterprise. Such usage must use organization or enterprise reports.
 
@@ -64,7 +64,7 @@ Source: [OTLP specification](https://opentelemetry.io/docs/specs/otlp/)
 
 ## Known gaps and implementation gates
 
-- Personal endpoint availability and exact fine-grained permission names require live account/token validation.
+- Personal endpoint availability and account/token eligibility require live validation; the documented fine-grained permission is confirmed as `Plan: read`.
 - Organization and enterprise schemas must be exercised with redacted fixtures rather than inferred from candidate fields.
 - No live VS Code/Copilot fixture or tested VS Code version is recorded yet.
 - No verified event attribute list is sufficient for claims of inline-completion acceptance.
@@ -88,3 +88,17 @@ These definitions are not capability declarations or a guarantee of account-leve
 Observation dimensions and provenance metadata use allowlisted keys. Arbitrary payloads, signed download URLs, prompts, and response content have no persistence field. Adapters must still validate and minimize the values placed in allowed fields. Collection checkpoints are internal operational state, not public API data.
 
 Database history is retained under its original provider identifier when the selected provider changes. Repository reads are explicitly provider-scoped, and idempotency is scoped to provider, metric, and source key. Decimal values are stored losslessly as text to avoid SQLite floating-point conversion. Apply the initial schema with `alembic upgrade head`; migrations are not automatically run by the web application in this phase.
+
+## Phase 4 personal billing implementation
+
+Re-checked official [billing usage documentation](https://docs.github.com/en/rest/billing/usage?apiVersion=2026-03-10) on 2026-12-19. The client uses API version `2026-03-10`, `Accept: application/vnd.github+json`, bearer authentication, and explicit `year`/`month` queries. These endpoints document no pagination parameters or paginated response contract; the implementation does not invent pagination. Redirects are not followed and the bearer token is sent only to the fixed GitHub API origin. `/user` verifies the configured identity before collection.
+
+The AI-credit and premium-request reports use `timePeriod`, `user`, and `usageItems`. Their monthly filter is checked when the response supplies a month. The documented examples sometimes supply only a year; such responses use the explicitly requested month, but cannot independently prove that GitHub honored the filter. Day-filtered and mismatched periods are rejected. The optional enhanced-billing total usage endpoint instead supplies dated items, which are validated against the requested month and grouped into monthly observations. Non-Copilot products and repository names are discarded.
+
+All gross, discount, and net values remain distinct. Premium-request gross quantity uses `billing.premium_requests.quantity`; discount and net quantity use `billing.premium_requests.discount_quantity` and `billing.premium_requests.net_quantity`. Premium-request amounts use `billing.premium_requests.amount.{gross,discount,net}`. The opt-in total usage report uses `billing.usage.quantity` and `billing.usage.amount.{gross,discount,net}`. AI-credit amounts retain `billing.amount.{gross,discount,net}`. These report families can overlap and must not be combined as equivalent totals.
+
+The verified schemas do not specify currency. Amount observations therefore use `source_amount`, never an assumed USD or other currency. Quantity units come from `unitType`. Input/output/image/cache token categories are mapped only from their explicit fields. Missing/null fields are omitted and zero is preserved. Duplicate rows with the same dimensions are summed exactly; if a contributing row lacks a field, that grouped metric is omitted instead of treating the unknown value as zero. Model strings are preserved verbatim. `price_per_unit` and `report_type` dimensions distinguish source tiers and reports.
+
+Manual collection is available through `python -m scripts.sync_once`, after `alembic upgrade head`. The default window is the current month plus 23 preceding months. Successful older months are revisited after seven days, while the current month is fetched on every due invocation. Checkpoints are persisted per report/month in the same transaction as observations. Successful refreshes remove obsolete fields and rows but preserve unchanged observation identities; failed reports never erase prior data or advance their checkpoints. Operational state records sanitized error categories only. The web process does not yet launch a scheduler.
+
+HTTP tests cover precision-preserving JSON decoding, identity validation, permission/plan failures, bounded transient retries, rate-limit deadlines, and credential-safe errors. Parser fixtures under `tests/fixtures/personal_billing` are explicitly derived from official examples and synthetic schema edge cases, not captured from a live account. No live GitHub token, eligible account, or real redacted report was exercised in this phase. Live access, source monthly-filter behavior, and real-fixture validation remain open production gates; no claim is made that every Pro/Student benefit exposes these reports.
