@@ -1,18 +1,23 @@
+import os
 from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from app.settings import load_settings
+from app.database import models  # noqa: F401
+from app.database.base import Base
 
 config = context.config
 
-if config.config_file_name is not None:
+if config.config_file_name is not None and config.get_section("formatter_generic") is not None:
     fileConfig(config.config_file_name)
 
-settings = load_settings()
-config.set_main_option("sqlalchemy.url", settings.database_url)
-target_metadata = None
+if not config.get_main_option("sqlalchemy.url"):
+    config.set_main_option(
+        "sqlalchemy.url",
+        os.environ.get("DATABASE_URL", "sqlite:///./data/copilot_stats.db").replace("%", "%%"),
+    )
+target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:

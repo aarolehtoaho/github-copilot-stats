@@ -1,0 +1,28 @@
+from collections.abc import Callable, Mapping
+
+from app.providers.base import Provider, ProviderError, ProviderErrorCode
+from app.settings import AppSettings, ProviderId
+
+ProviderFactory = Callable[[AppSettings], Provider]
+
+
+class ProviderRegistry:
+    def __init__(self, factories: Mapping[ProviderId, ProviderFactory]) -> None:
+        self._factories = {ProviderId(key): factory for key, factory in factories.items()}
+
+    async def initialize(self, settings: AppSettings) -> Provider:
+        factory = self._factories.get(settings.data_provider)
+        if factory is None:
+            raise ProviderError(ProviderErrorCode.UNSUPPORTED)
+        provider = factory(settings)
+        if not isinstance(provider, Provider):
+            raise ProviderError(ProviderErrorCode.CONFIGURATION)
+        capabilities = provider.get_capabilities()
+        if capabilities.provider_id != settings.data_provider:
+            raise ProviderError(ProviderErrorCode.CONFIGURATION)
+        try:
+            capabilities.validate_metrics()
+        except ValueError:
+            raise ProviderError(ProviderErrorCode.CONFIGURATION) from None
+        await provider.validate_configuration()
+        return provider

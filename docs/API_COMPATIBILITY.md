@@ -69,3 +69,22 @@ Source: [OTLP specification](https://opentelemetry.io/docs/specs/otlp/)
 - No live VS Code/Copilot fixture or tested VS Code version is recorded yet.
 - No verified event attribute list is sufficient for claims of inline-completion acceptance.
 - The implementation will support no more than the contracts and fixtures verified in each phase.
+
+## internal contracts
+
+The shared provider protocol separates explicit collection from capability and health inspection. The registry initializes only the selected provider factory. Concrete provider adapters remain scheduled for Phases 4, 5, and 6; an unregistered provider fails explicitly rather than returning fabricated data.
+
+The initial internal metric registry contains definitions for the documented personal billing field families:
+
+| Keys | Meaning | Unit |
+|---|---|---|
+| `billing.ai_credits.gross_quantity`, `billing.ai_credits.discount_quantity`, `billing.ai_credits.net_quantity` | Separate source quantities, never inferred request counts | Supplied by the source |
+| `billing.amount.gross`, `billing.amount.discount`, `billing.amount.net` | Separate source amounts | Supplied by the source; currency is never assumed |
+| `tokens.input`, `tokens.output`, `tokens.image_input`, `tokens.image_output`, `tokens.cache_read`, `tokens.cache_write` | Separate token categories | `tokens` |
+| `billing.premium_requests.quantity` | Quantity explicitly reported by the premium request endpoint | Supplied by the source |
+
+These definitions are not capability declarations or a guarantee of account-level availability. Organization and telemetry metric mappings will be registered only with their verified adapter fixtures. Numeric values use Decimal; missing values remain null and verified zeros remain zero. Collection results cannot mix providers, and observations carry either a period interval or an event timestamp, with timezone-aware UTC timestamps.
+
+Observation dimensions and provenance metadata use allowlisted keys. Arbitrary payloads, signed download URLs, prompts, and response content have no persistence field. Adapters must still validate and minimize the values placed in allowed fields. Collection checkpoints are internal operational state, not public API data.
+
+Database history is retained under its original provider identifier when the selected provider changes. Repository reads are explicitly provider-scoped, and idempotency is scoped to provider, metric, and source key. Decimal values are stored losslessly as text to avoid SQLite floating-point conversion. Apply the initial schema with `alembic upgrade head`; migrations are not automatically run by the web application in this phase.
