@@ -1,0 +1,156 @@
+"""Source-isolated totals of whole reporting intervals, never prorated quantities."""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+
+from app.database.models import ObservationRow
+from app.domain.metrics import METRIC_REGISTRY, Aggregation
+from app.domain.observations import MetricObservation, utc_timestamp
+from app.providers.capabilities import ProviderCapabilities
+from app.settings import ProviderId
+
+
+@dataclass(frozen=True)
+class MetricTotal:
+    metric_key: str
+    label: str
+    value: Decimal
+    unit: str
+
+
+@dataclass(frozen=True)
+class AggregatedStats:
+    provider_id: ProviderId
+    totals: tuple[MetricTotal, ...]
+    period_start: datetime | None
+    period_end: datetime | None
+    first_data_at: datetime | None
+    last_updated_at: datetime | None
+
+
+def _exact_sum(values: Iterable[Decimal]) -> Decimal:
+    # Integer coefficients avoid rounding, even under a caller's tiny Decimal context.
+    parts = [value.as_tuple() for value in values]
+    exponent = min(part.exponent for part in parts)
+    coefficient = 0
+    for part in parts:
+        digits = 0
+        for digit in part.digits:
+            digits = digits * 10 + digit
+        coefficient += (-1 if part.sign else 1) * digits * 10 ** (part.exponent - exponent)
+    result = Decimal(coefficient).as_tuple()
+    return Decimal((result.sign, result.digits, exponent))
+
+
+def aggregate_observations(
+    observations: Iterable[MetricObservation | ObservationRow],
+    capabilities: ProviderCapabilities,
+    *,
+    period_start: datetime | None = None,
+    period_end: datetime | None = None,
+) -> AggregatedStats:
+    """Aggregate declared additive metrics for exactly one provider.
+
+    Latest observed revisions replace an identity (provider, metric, idempotency key)
+    before filtering, including revisions with missing numeric values. Conflicting
+    revisions with equal observed timestamps are rejected rather than chosen by input
+    order. Only whole intervals contained by the requested [start, end) are retained;
+    monthly reports are not split or prorated. Events use start <= timestamp < end.
+    Distinct identities with overlapping intervals for the same metric, unit and exact
+    dimensions are rejected. Metadata bounds describe retained data, not the request;
+    an event contributes its timestamp to both bounds. Freshness is collection time,
+    not an inferred source-update time. Empty results have no temporal metadata.
+    """
+    capabilities.validate_metrics()
+    start = utc_timestamp(period_start) if period_start is not None else None
+    end = utc_timestamp(period_end) if period_end is not None else None
+    if start is not None and end is not None and end <= start:
+        raise ValueError("Period end must follow period start")
+
+    latest: dict[tuple[str, str], MetricObservation] = {}
+    conflicts: set[tuple[str, str]] = set()
+    fields = (
+        "provider_id",
+        "metric_key",
+        "idempotency_key",
+        "numeric_value",
+        "unit",
+        "dimensions",
+        "period_start",
+        "period_end",
+        "event_timestamp",
+        "observed_at",
+        "source_updated_at",
+        "device_id",
+    )
+    for row in observations:
+        if (
+            row.provider_id != capabilities.provider_id
+            or row.metric_key not in capabilities.supported_metrics
+        ):
+            continue
+        observation = MetricObservation(**{field: getattr(row, field) for field in fields})
+        identity = (observation.metric_key, observation.idempotency_key)
+        previous = latest.get(identity)
+        if previous is None or observation.observed_at > previous.observed_at:
+            latest[identity] = observation
+            conflicts.discard(identity)
+        elif observation.observed_at == previous.observed_at and observation != previous:
+            conflicts.add(identity)
+    if conflicts:
+        raise ValueError("Conflicting observation revisions have equal collection timestamps")
+
+    retained: list[MetricObservation] = []
+    intervals: dict[tuple[str, str, tuple[tuple[str, str], ...]], list[MetricObservation]] = {}
+    values: dict[tuple[str, str], list[Decimal]] = {}
+    missing: set[tuple[str, str]] = set()
+    for observation in latest.values():
+        capabilities.validate_observation(observation)
+        definition = METRIC_REGISTRY.get(observation.metric_key, capabilities.provider_id)
+        if definition.aggregation != Aggregation.SUM or not definition.additive:
+            raise ValueError("Metric does not support additive totals")
+        lower = observation.period_start or observation.event_timestamp
+        upper = observation.period_end or observation.event_timestamp
+        if start is not None and lower < start:
+            continue
+        if end is not None and (
+            upper > end or (observation.event_timestamp is not None and upper == end)
+        ):
+            continue
+        if observation.numeric_value is None:
+            missing.add((observation.metric_key, observation.unit))
+            continue
+        retained.append(observation)
+        values.setdefault((observation.metric_key, observation.unit), []).append(
+            observation.numeric_value
+        )
+        if observation.period_start is not None:
+            group = (
+                observation.metric_key,
+                observation.unit,
+                tuple(sorted(observation.dimensions.items())),
+            )
+            intervals.setdefault(group, []).append(observation)
+
+    for group in intervals.values():
+        ordered = sorted(group, key=lambda observation: observation.period_start)
+        for previous, current in zip(ordered, ordered[1:], strict=False):
+            if current.period_start < previous.period_end:
+                raise ValueError("Overlapping observation intervals cannot be aggregated")
+
+    # A known subtotal is not a full total when another retained contributor is unknown.
+    for key in missing:
+        values.pop(key, None)
+    retained = [row for row in retained if (row.metric_key, row.unit) not in missing]
+    totals = tuple(
+        MetricTotal(
+            key, METRIC_REGISTRY.get(key, capabilities.provider_id).label, _exact_sum(items), unit
+        )
+        for (key, unit), items in sorted(values.items())
+    )
+    first = min((row.period_start or row.event_timestamp for row in retained), default=None)
+    last = max((row.period_end or row.event_timestamp for row in retained), default=None)
+    updated = max((row.observed_at for row in retained), default=None)
+    return AggregatedStats(capabilities.provider_id, totals, first, last, first, updated)

@@ -1,0 +1,42 @@
+{
+  "username": "demo-user",
+  "collected_at": "2026-12-19T12:00:00+00:00",
+  "reports": {
+    "ai_credit": {
+      "timePeriod": {"year": 2026, "month": 12},
+      "user": "demo-user",
+      "usageItems": [
+        {
+          "product": "Copilot", "sku": "AI Credits", "model": "GPT-5",
+          "unitType": "credits", "pricePerUnit": 1,
+          "grossQuantity": 100, "discountQuantity": 100, "netQuantity": 0,
+          "grossAmount": 2, "discountAmount": 2, "netAmount": 0,
+          "tokenInput": 3000, "tokenOutput": 1200,
+          "tokenImageInput": 100, "tokenImageOutput": 50,
+          "tokenCacheRead": 800, "tokenCacheWrite": 200
+        },
+        {
+          "product": "Copilot", "sku": "AI Credits", "model": "Auto / Fusion",
+          "unitType": "credits", "pricePerUnit": 1,
+          "grossQuantity": 50, "discountQuantity": 40, "netQuantity": 10,
+          "grossAmount": 1, "discountAmount": 1, "netAmount": 0,
+          "tokenInput": 2000, "tokenOutput": 800,
+          "tokenImageInput": 0, "tokenImageOutput": 0,
+          "tokenCacheRead": 400, "tokenCacheWrite": 100
+        }
+      ]
+    },
+    "premium_request": {
+      "timePeriod": {"year": 2026, "month": 12},
+      "user": "demo-user",
+      "usageItems": [
+        {
+          "product": "Copilot", "sku": "Premium Requests", "model": "GPT-5",
+          "unitType": "requests", "pricePerUnit": 1,
+          "grossQuantity": 5, "discountQuantity": 5, "netQuantity": 0,
+          "grossAmount": 1, "discountAmount": 1, "netAmount": 0
+        }
+      ]
+    }
+  }
+}

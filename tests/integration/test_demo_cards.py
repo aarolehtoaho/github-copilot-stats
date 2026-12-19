@@ -1,0 +1,153 @@
+"""Synthetic fixtures use real collection, migrated storage, aggregation, and rendering."""
+
+import asyncio
+import json
+from decimal import Decimal
+from xml.etree import ElementTree
+
+import pytest
+from PIL import Image, ImageChops, ImageStat
+
+from scripts.generate_demo_cards import (
+    CASES,
+    DEMO_TOKEN,
+    ROOT,
+    collect_case,
+    generate_personal_demo,
+)
+
+
+@pytest.fixture(scope="module")
+def demos(tmp_path_factory):
+    directory = tmp_path_factory.mktemp("demo-cards")
+    output = directory / "docs/demo"
+    artifacts = directory / "agents/artifacts/provider-previews"
+    cases = generate_personal_demo(output, artifacts)
+    return {case.name: case for case in cases}, output, artifacts
+
+
+def test_demo_personal_billing(demos):
+    cases, output, artifacts = demos
+    values = {(row.metric_key, row.unit): row.value for row in cases["normal"].stats.totals}
+    assert values["billing.ai_credits.gross_quantity", "credits"] == Decimal(150)
+    assert values["billing.ai_credits.discount_quantity", "credits"] == Decimal(140)
+    assert values["billing.ai_credits.net_quantity", "credits"] == Decimal(10)
+    assert values["billing.amount.gross", "source_amount"] == Decimal(3)
+    assert values["billing.amount.net", "source_amount"] == Decimal(0)
+    assert values["billing.premium_requests.quantity", "requests"] == Decimal(5)
+    assert values["tokens.input", "tokens"] == Decimal(5000)
+    assert values["tokens.output", "tokens"] == Decimal(2000)
+    assert not cases["normal"].partial
+    assert (output / "personal-billing.svg").is_file()
+    assert (artifacts / "index.html").is_file()
+
+
+def test_fixture_decimal_precision_survives_transport_storage_and_aggregation():
+    fixture = json.loads(
+        (ROOT / "tests/fixtures/personal_billing.json").read_text(encoding="utf-8"),
+        parse_float=Decimal,
+    )
+    fixture["reports"]["ai_credit"]["usageItems"][0]["grossAmount"] = Decimal(
+        "12345678901234567890.12345678901234567890"
+    )
+    stats, _, _ = asyncio.run(collect_case(fixture, "normal"))
+    total = next(row.value for row in stats.totals if row.metric_key == "billing.amount.gross")
+    assert total == Decimal("12345678901234567891.12345678901234567890")
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_each_demo_case_produces_safe_valid_svg_and_raster_images(demos, case):
+    cases, _, _ = demos
+    result = cases[case]
+    assert result.stats.provider_id.value == "personal_billing"
+    assert len(result.svg_paths) == len(result.png_paths)
+    for svg_path, png_path in zip(result.svg_paths, result.png_paths, strict=True):
+        svg = svg_path.read_text(encoding="utf-8")
+        root = ElementTree.fromstring(svg)
+        assert root.tag == "{http://www.w3.org/2000/svg}svg"
+        text = " ".join(root.itertext())
+        assert "synthetic data" in text or "DEMO DATA" in text
+        assert DEMO_TOKEN not in svg and "Authorization" not in svg
+        assert "prompt" not in svg and "raw_payload" not in svg
+        with Image.open(png_path) as image:
+            assert image.format == "PNG"
+            assert image.width > 0 and image.height > 0
+            assert image.width == int(root.attrib["width"])
+            assert image.height == int(root.attrib["height"])
+
+
+def test_empty_zero_missing_and_partial_cases_are_not_faked(demos):
+    cases, _, _ = demos
+    assert cases["empty"].stats.totals == ()
+    assert "No data collected" in cases["empty"].svg_paths[0].read_text(encoding="utf-8")
+    values = {row.metric_key: row.value for row in cases["zero-missing"].stats.totals}
+    assert values["billing.ai_credits.gross_quantity"] == 0
+    assert "billing.ai_credits.net_quantity" not in values
+    assert "tokens.output" not in values
+    assert cases["partial"].partial
+    assert all(
+        not row.metric_key.startswith("billing.premium_requests.")
+        for row in cases["partial"].stats.totals
+    )
+    assert cases["stale"].stats.last_updated_at < cases["normal"].stats.last_updated_at
+
+
+def test_xml_sensitive_demo_label_is_escaped(demos):
+    cases, _, _ = demos
+    svg = cases["escaped"].svg_paths[0].read_text(encoding="utf-8")
+    assert "&lt;user&gt;" in svg
+    assert "<user>" not in svg
+    assert 'demo <user> & "synthetic data"' in " ".join(ElementTree.fromstring(svg).itertext())
+
+
+def test_manifest_and_gallery_label_every_case_and_variant(demos):
+    _, _, artifacts = demos
+    manifest = json.loads((artifacts / "manifest.json").read_text(encoding="utf-8"))
+    assert len(manifest) == 11
+    assert {entry["case"] for entry in manifest} == set(CASES)
+    assert {entry["provider"] for entry in manifest} == {"personal_billing"}
+    assert len([entry for entry in manifest if entry["case"] == "normal"]) == 6
+    gallery = (artifacts / "index.html").read_text(encoding="utf-8")
+    assert "Not live account activity" in gallery
+    assert DEMO_TOKEN not in gallery
+    assert all((artifacts / entry["svg"]).is_file() for entry in manifest)
+    assert all((artifacts / entry["png"]).is_file() for entry in manifest)
+
+
+def test_personal_demo_matches_reviewable_svg_and_png_baselines(demos):
+    cases, output, artifacts = demos
+    expected_svg = ROOT / "tests/snapshots/cards/personal-billing.svg"
+    expected_png = ROOT / "tests/snapshots/cards/personal-billing.png"
+    actual_svg = output / "personal-billing.svg"
+    actual_png = next(path for path in cases["normal"].png_paths if path.name == "dark-default.png")
+    svg_matches = actual_svg.read_text(encoding="utf-8") == expected_svg.read_text(encoding="utf-8")
+    with Image.open(actual_png) as actual_image, Image.open(expected_png) as expected_image:
+        actual = actual_image.convert("RGB")
+        expected = expected_image.convert("RGB")
+        assert actual.size == expected.size
+        diff = ImageChops.difference(actual, expected)
+        # Small font rasterization differences across Linux distributions are acceptable.
+        score = max(ImageStat.Stat(diff).rms)
+        if score > 5 or not svg_matches:
+            diff_dir = artifacts / "diffs"
+            diff_dir.mkdir(exist_ok=True)
+            actual.save(diff_dir / "actual.png")
+            expected.save(diff_dir / "expected.png")
+            diff.save(diff_dir / "diff.png")
+            (diff_dir / "actual.svg").write_text(
+                actual_svg.read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            (diff_dir / "expected.svg").write_text(
+                expected_svg.read_text(encoding="utf-8"), encoding="utf-8"
+            )
+        assert svg_matches, f"SVG snapshot mismatch: {artifacts / 'diffs'}"
+        assert score <= 5, f"Visual regression: {artifacts / 'diffs'}"
+
+
+def test_generator_does_not_silently_fake_unimplemented_providers(tmp_path, monkeypatch, capsys):
+    from scripts.generate_demo_cards import main
+
+    monkeypatch.setattr("sys.argv", ["generate_demo_cards.py", "--output-dir", str(tmp_path)])
+    assert main() == 1
+    assert "require organization and OpenTelemetry" in capsys.readouterr().out
+    assert list(tmp_path.iterdir()) == []

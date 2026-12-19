@@ -4,7 +4,7 @@ Use this guide to check account eligibility, permissions, and data limitations b
 
 ## Available features
 
-Personal billing collection and local storage are available. Organization/enterprise collection, OpenTelemetry ingestion, SVG cards, and the public statistics API are not available in the current release. Configuration options for those features do not enable them.
+Personal billing collection, local storage, and a [static synthetic demo card](demo/personal-billing.svg) are available. Organization/enterprise collection, OpenTelemetry ingestion, live SVG card routes, and the public statistics API are not available in the current release. Configuration options for those features do not enable them.
 
 ## Personal billing
 

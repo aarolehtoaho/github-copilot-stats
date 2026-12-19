@@ -4,7 +4,7 @@ A self-hosted GitHub Copilot statistics card for your GitHub profile README.
 
 Copilot Stats is designed around three independent data sources, each with its own authentication, available metrics, and update schedule. Choose one data source rather than combining reports with different meanings.
 
-The current release supports personal billing collection and local storage. Organization/enterprise collection, OpenTelemetry ingestion, SVG cards, and the public statistics API are not yet available. See [Provider compatibility](docs/API_COMPATIBILITY.md) before setup.
+The current release supports personal billing collection, local storage, and a static demo card. Organization/enterprise collection, OpenTelemetry ingestion, live SVG card routes, and the public statistics API are not yet available. See [Provider compatibility](docs/API_COMPATIBILITY.md) before setup.
 
 ## Choose a data provider
 
@@ -89,7 +89,11 @@ Only one provider is active per installation. The providers share an application
 
 ## Preview / embed
 
-SVG card rendering is not available in the current release. These embed URLs apply only to deployments that provide card rendering.
+This personal billing preview uses synthetic demo data, not a real account:
+
+![Personal billing demo card](docs/demo/personal-billing.svg)
+
+Live SVG card routes are not available in the current release. The following embed URLs apply only to deployments that provide those routes.
 
 ```markdown
 ![GitHub Copilot Stats](https://YOUR-INSTANCE.example.com/YOUR_GITHUB_USERNAME)
