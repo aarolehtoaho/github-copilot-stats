@@ -4,6 +4,8 @@
 
 `DATA_PROVIDER` in the environment overrides `data_source.provider` in YAML. A deployment must still select exactly one provider.
 
+Personal billing collection is available in the current release. Organization/enterprise collection, OpenTelemetry ingestion, and card presentation are not yet available; configuring their options does not enable them. See [Provider compatibility](API_COMPATIBILITY.md).
+
 The public YAML file is for non-secret behavior. Secrets remain in environment variables:
 
 - `GITHUB_TOKEN` for personal billing or organization/enterprise access

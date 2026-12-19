@@ -2,7 +2,9 @@
 
 A self-hosted GitHub Copilot statistics card for your GitHub profile README.
 
-Copilot Stats supports three independent data providers. Choose exactly one during setup. Each provider has its own authentication, collection process, available metrics, and update schedule. The application uses a shared internal interface, but it does not pretend that the providers expose identical data. The SVG card is generated dynamically from the metrics available from the selected provider.
+Copilot Stats is designed around three independent data sources, each with its own authentication, available metrics, and update schedule. Choose one data source rather than combining reports with different meanings.
+
+The current release supports personal billing collection and local storage. Organization/enterprise collection, OpenTelemetry ingestion, SVG cards, and the public statistics API are not yet available. See [Provider compatibility](docs/API_COMPATIBILITY.md) before setup.
 
 ## Choose a data provider
 
@@ -28,7 +30,7 @@ Personal billing endpoints:
 - `GET /users/{username}/settings/billing/premium_request/usage`
 - `GET /users/{username}/settings/billing/usage`
 
-The exact supported query parameters, response fields, API version, account eligibility, and token permissions must be checked against the current GitHub REST API documentation during implementation. The documented fine-grained token permission for personal billing usage is `Plan: read`. Do not assume every Copilot plan or benefit returns every field.
+Personal billing uses GitHub REST API version `2026-03-10` and requires the fine-grained user permission `Plan: read`. Account eligibility and available fields vary by Copilot subscription or benefit. See [Provider compatibility](docs/API_COMPATIBILITY.md) for requirements and limitations.
 
 ### 2. Organisation / Enterprise Copilot Usage Metrics API
 
@@ -61,7 +63,7 @@ Depending on the VS Code version, Copilot extension, active harness, and emitted
 - Agent edit/change events.
 - Added and removed lines where emitted.
 
-OpenTelemetry is a forward-looking event stream. It does not retrieve historical Copilot activity from before telemetry was enabled. Each VS Code installation or profile that should contribute data must be configured to export telemetry to the same Copilot Stats instance. Settings and event names can change; the implementation must validate against current official VS Code documentation and real fixture payloads.
+OpenTelemetry is a forward-looking event stream. It does not retrieve historical Copilot activity from before telemetry was enabled. Each VS Code installation or profile that should contribute data needs its own exporter configuration. Settings and available events depend on the VS Code runtime and Copilot extension version.
 
 OpenTelemetry does not guarantee visibility into every ordinary inline completion acceptance. Do not claim full inline-completion analytics unless the active VS Code/Copilot telemetry contract explicitly provides those events.
 
@@ -77,18 +79,17 @@ Only one provider is active per installation. The providers share an application
 
 ## Features
 
-- Self-hosted. You fork and deploy your own instance.
-- Three selectable, independent data providers.
-- Shared provider interface and normalized storage contract.
-- Provider-specific metric capabilities and card sections.
-- Configurable history periods, filters, themes, and layouts.
-- Dynamic SVG card for GitHub profile READMEs.
-- JSON endpoint for normalized statistics, with sensitive fields excluded.
-- Scheduled synchronization for API providers and event ingestion for OpenTelemetry.
-- Docker Compose deployment and persistent local database.
-- No central SaaS account required.
+- Self-hosted personal billing collection without a central SaaS account.
+- Separate AI-credit, premium-request, and optional Copilot total-usage reports.
+- Local monthly history with precise amounts and separate token categories.
+- Configurable report selection, backfill, and collection intervals.
+- Manual collection that can be invoked by your deployment's scheduler.
+- Docker Compose deployment with a persistent local database.
+- Health and readiness endpoints.
 
 ## Preview / embed
+
+SVG card rendering is not available in the current release. These embed URLs apply only to deployments that provide card rendering.
 
 ```markdown
 ![GitHub Copilot Stats](https://YOUR-INSTANCE.example.com/YOUR_GITHUB_USERNAME)
@@ -138,13 +139,13 @@ GITHUB_TOKEN=github_pat_REPLACE_ME
 
 Create a fine-grained personal access token with the minimum documented permission required by the personal billing endpoint, currently `Plan: read`. Set the token's resource owner to your own account where GitHub requires it. Confirm the current endpoint-specific permission requirements in GitHub's documentation before deployment.
 
-For `organisation`, configure the organization or enterprise identifier and the appropriate token/role permissions. See `docs/providers/organisation.md`.
+The `organisation` option is reserved for managed-account collection and is not available in this release. See [Provider compatibility](docs/API_COMPATIBILITY.md) for eligibility requirements.
 
-For `opentelemetry`, configure the collector endpoint and a per-instance or per-device ingestion credential. Then configure each VS Code environment to export OTLP data to that endpoint. See `docs/providers/opentelemetry.md`.
+The `opentelemetry` option is reserved for telemetry ingestion and is not available in this release. Do not configure an exporter to send events to this instance.
 
 Do not enable multiple providers in one installation. Provider selection is explicit and validated at startup.
 
-### 3. Configure the card
+### 3. Configure collection
 
 Copy the public configuration template if needed:
 
@@ -152,9 +153,7 @@ Copy the public configuration template if needed:
 cp config/config.example.yml config/config.yml
 ```
 
-Configure the history period, visible sections, metric filters, theme, layout, and cache settings. Provider-specific settings belong under their provider section. Secrets belong in environment variables, never in the public YAML file.
-
-`all` means all history successfully collected and retained by this installation, subject to the selected provider's source history limits. For OpenTelemetry, it starts at the time collection begins.
+Configure report selection, the number of months to backfill, and the collection interval under `data_source.personal_billing`. Secrets belong in environment variables, never in the public YAML file. See [Configuration](docs/CONFIGURATION.md) for supported settings.
 
 ### 4. Deploy
 
@@ -163,18 +162,20 @@ docker compose up -d --build
 curl http://localhost:8000/health
 ```
 
-For the implemented personal billing collector, initialize the database and collect reports:
+Initialize the database and collect personal billing reports:
 
 ```bash
 docker compose exec copilot-stats alembic upgrade head
 docker compose exec copilot-stats python -m scripts.sync_once
 ```
 
-Collection is currently an explicit CLI operation, not an automatic web-startup task. Schedule repeated invocations for updates; the default six-hour attempt interval and historical checkpoints prevent unnecessary polling. See `docs/CONFIGURATION.md` for backfill and optional report settings. The provider is tested with documentation-derived fixtures; live account eligibility and real captured reports remain validation prerequisites before relying on it in production. Rendering and public statistics routes remain later roadmap phases.
+Run the collector explicitly or schedule repeated invocations for updates. The default six-hour attempt interval and historical checkpoints prevent unnecessary polling. Collection does not start automatically with the web service. See [Configuration](docs/CONFIGURATION.md) for backfill and optional report settings, and confirm that your account can access the selected GitHub reports.
 
 Use a persistent volume for the database. Configure HTTPS for public deployments. See `docs/DEPLOYMENT.md`.
 
 ### 5. Embed the card
+
+Card embedding requires a deployment with SVG rendering; it is not available in the current release.
 
 Add this to the profile README repository named after your GitHub username:
 
@@ -184,7 +185,7 @@ Add this to the profile README repository named after your GitHub username:
 
 ## Configuration overview
 
-The public YAML config controls presentation and non-secret behavior. Environment variables control secrets and deployment-specific values.
+The public YAML config controls non-secret collection behavior. Environment variables control secrets and deployment-specific values.
 
 Example:
 
@@ -194,49 +195,35 @@ app:
 
 data_source:
   provider: personal_billing
-
-stats:
-  history:
-    period: 30
-
-card:
-  theme: dark
-  layout: default
-  show_updated_at: true
-  sections:
-    models: true
-    token_usage: true
-    billing: true
-    languages: true
-    agent_activity: true
+  personal_billing:
+    sync_interval: 6h
+    backfill_months: 24
+    include_ai_credits: true
+    include_premium_requests: true
+    include_total_usage: false
 ```
 
-The example sections are capability-gated. A section appears only when the selected provider supports it and usable data exists. The implementation must document the exact schema in `config/config.example.yml` and `docs/CONFIGURATION.md`.
+Presentation options do not enable card rendering in the current release. See `config/config.example.yml` for the configuration schema and [Configuration](docs/CONFIGURATION.md) for supported collection settings.
 
 ## Routes
 
+Card, statistics, and ingestion routes are not available in the current release.
+
 | Route | Description |
 |---|---|
-| `/{username}` | SVG card |
-| `/{username}.svg` | Explicit SVG card |
-| `/api/{username}` | Normalized JSON statistics and capability metadata |
 | `/health` | Health status without secrets |
-| `/ready` | Readiness including provider initialization status, without secrets |
-| `/metrics/otlp/v1/metrics` | OpenTelemetry ingestion endpoint, only when that provider is selected |
+| `/ready` | Selected provider and configuration status, without secrets |
 
 The initial product is a single-user self-hosted instance. It is not a public multi-tenant SaaS. The configured username must match the identity validated by the selected provider where the provider supports identity verification.
 
 ## Data, privacy, and security
 
-- Never expose GitHub tokens, ingestion credentials, OTLP headers, signed report URLs, or raw provider payloads through public routes or logs.
-- Do not collect prompt or response content. OpenTelemetry content capture must be disabled by default and the application must reject or discard content attributes unless an explicit future feature is designed with clear consent.
-- Filter organization reports to the configured user before persistence.
-- Store only the metric fields required for history and rendering.
-- Public SVG output must contain only aggregate statistics approved for display.
-- Public JSON output must be configurable and must exclude secrets and sensitive raw events.
+- Keep GitHub tokens in environment variables or secret storage. Never commit `.env` or share credentials in public URLs.
+- The personal billing collector checks the configured account and stores normalized metrics, not raw reports or repository names.
+- The instance is for one configured user. Do not reuse a populated billing database for another account.
+- Only health and configuration status are currently exposed by the web service; public card and statistics routes are unavailable.
 - Use HTTPS and rotate credentials if exposed.
 - Persist the database volume and back it up if history matters.
-- Authenticate and rate-limit the OpenTelemetry ingestion endpoint. Do not expose an unauthenticated write endpoint.
 
 ## Important metric semantics
 
@@ -246,19 +233,18 @@ The initial product is a single-user self-hosted instance. It is not a public mu
 - Organisation reports and personal billing reports have different semantics. Do not combine their totals as if they were equivalent.
 - OpenTelemetry event counts are not necessarily equivalent to GitHub billing request counts.
 - Missing, unsupported, null, and zero values must remain distinct.
-- Provider-specific history boundaries must be visible in the API and card metadata.
+- History is limited to data available from the selected source and successfully collected and retained by your instance.
 
-## Development
+## Local run
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -e "[dev]"
-pytest
-uvicorn app.main:app --reload
+pip install -e .
+alembic upgrade head
+python -m scripts.sync_once
+uvicorn app.main:app
 ```
-
-See `AGENT_IMPLEMENTATION_GUIDE.txt` for the complete implementation contract, phases, data model, API requirements, security rules, and tests.
 
 ## Official documentation
 
@@ -270,4 +256,4 @@ See `AGENT_IMPLEMENTATION_GUIDE.txt` for the complete implementation contract, p
 - [VS Code settings reference](https://code.visualstudio.com/docs/configure/settings)
 - [OpenTelemetry OTLP specification](https://opentelemetry.io/docs/specs/otlp/)
 
-API behavior, permissions, endpoint paths, and telemetry attributes can change. Verify the current official documentation during implementation and record the checked API version and date in `docs/API_COMPATIBILITY.md`.
+API behavior, permissions, and telemetry settings can change. Check [Provider compatibility](docs/API_COMPATIBILITY.md) and the linked official documentation before configuring your account.

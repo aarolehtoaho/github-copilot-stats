@@ -28,6 +28,8 @@ class ProviderRegistry:
         await provider.validate_configuration()
         return provider
 
+
+def create_provider_registry(config: PersonalBillingConfig | None = None) -> ProviderRegistry:
     # Adapter imports stay lazy so inactive providers have no setup or network side effects.
     from app.providers.personal_billing.provider import PersonalBillingProvider
 
