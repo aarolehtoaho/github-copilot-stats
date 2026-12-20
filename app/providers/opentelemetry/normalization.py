@@ -50,6 +50,8 @@ def normalize_event(event: dict[str, Any], *, observed_at: datetime) -> list[Met
         raise ProviderError(ProviderErrorCode.INVALID_PAYLOAD)
 
     event_type = event.get("event_type")
+    if not isinstance(event_type, str):
+        raise ProviderError(ProviderErrorCode.INVALID_PAYLOAD)
     metric_key = _METRIC_BY_EVENT_TYPE.get(event_type)
     if metric_key is None:
         raise ProviderError(ProviderErrorCode.INVALID_PAYLOAD)

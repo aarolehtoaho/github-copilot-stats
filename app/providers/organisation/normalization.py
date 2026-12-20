@@ -77,7 +77,7 @@ def normalize_records(
                 if value is None:
                     continue
                 if unit == "credits":
-                    if type(value) not in {int, Decimal}:
+                    if not isinstance(value, (int, Decimal)) or type(value) not in {int, Decimal}:
                         raise ValueError
                     value = Decimal(value)
                     if not value.is_finite() or value < 0:

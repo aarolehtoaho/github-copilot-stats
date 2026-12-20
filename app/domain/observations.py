@@ -60,6 +60,14 @@ class MetricObservation(BaseModel):
     device_id: str | None = None
     metadata: dict[str, SafeValue] = Field(default_factory=dict)
 
+    @property
+    def time_bounds(self) -> tuple[datetime, datetime]:
+        lower = self.period_start or self.event_timestamp
+        upper = self.period_end or self.event_timestamp
+        if lower is None or upper is None:
+            raise ValueError("Observation has no complete temporal bounds")
+        return lower, upper
+
     @model_validator(mode="before")
     @classmethod
     def reject_float(cls, values: object) -> object:

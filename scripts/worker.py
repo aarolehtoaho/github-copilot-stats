@@ -16,7 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config.loader import ConfigurationError, load_public_config
-from app.config.schema import RootConfig
+from app.config.schema import AppConfig, DataSourceConfig, RootConfig
 from app.database.models import ProviderState
 from app.settings import AppSettings, ProviderId, load_settings
 from scripts.sync_once import sync
@@ -50,14 +50,14 @@ def next_delay(engine: Engine, provider_id: ProviderId, interval: timedelta) -> 
 async def run_worker(settings: AppSettings, public: RootConfig, stop: asyncio.Event) -> None:
     if settings.data_provider == ProviderId.OPENTELEMETRY:
         raise ValueError("OpenTelemetry uses HTTP ingestion, not a polling worker")
-    config = getattr(public.data_source, settings.data_provider.value)
+    config = getattr(public.data_source, settings.selected_provider.value)
     engine = create_engine(settings.database_url)
     try:
         while not stop.is_set():
             status = await sync(force=False)
             print(f"Worker collection completed: exit_code={status}", flush=True)
             try:
-                delay = next_delay(engine, settings.data_provider, config.sync_interval_delta)
+                delay = next_delay(engine, settings.selected_provider, config.sync_interval_delta)
             except SQLAlchemyError:
                 print("Worker scheduling failed: database_error", flush=True)
                 delay = 60
@@ -91,8 +91,8 @@ def main() -> int:
             load_public_config(settings.config_path)
             if settings.config_path.exists()
             else RootConfig(
-                app={"username": settings.github_username},
-                data_source={"provider": settings.data_provider},
+                app=AppConfig(username=settings.username),
+                data_source=DataSourceConfig(provider=settings.selected_provider),
             )
         )
         with worker_lock(settings.database_url):

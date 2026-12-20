@@ -33,7 +33,6 @@ class OpenTelemetrySynchronizer:
                 and started - state.last_attempt_at < self.provider.config.sync_interval_delta
             ):
                 return None
-            self.provider.checkpoint = dict(state.checkpoint)
             state.last_attempt_at = started
             state.enabled = state.selected = True
             for other in session.scalars(
@@ -48,9 +47,9 @@ class OpenTelemetrySynchronizer:
             await self.provider.validate_configuration()
             result = await self.provider.collect()
             with Session(self.engine) as session, session.begin():
-                state = session.scalar(
+                state = session.scalars(
                     select(ProviderState).where(ProviderState.provider_id == provider_id)
-                )
+                ).one()
                 repository = ObservationRepository(session, provider_id)
                 for row in result.observations:
                     repository.upsert(row)
@@ -59,7 +58,7 @@ class OpenTelemetrySynchronizer:
                 state.last_error_code = result.warnings[0].value if result.warnings else None
                 if not result.partial:
                     state.last_success_at = result.collection_completed_at
-                run = session.get(SyncRun, run_id)
+                run = session.scalars(select(SyncRun).where(SyncRun.id == run_id)).one()
                 run.completed_at = result.collection_completed_at
                 run.status = "partial" if result.partial else "success"
                 run.records_received = run.records_written = len(result.observations)
@@ -68,11 +67,11 @@ class OpenTelemetrySynchronizer:
         except (ProviderError, Exception) as error:
             code = error.code.value if isinstance(error, ProviderError) else "storage_error"
             with Session(self.engine) as session, session.begin():
-                state = session.scalar(
+                state = session.scalars(
                     select(ProviderState).where(ProviderState.provider_id == provider_id)
-                )
+                ).one()
                 state.last_error_code = code
-                run = session.get(SyncRun, run_id)
+                run = session.scalars(select(SyncRun).where(SyncRun.id == run_id)).one()
                 run.completed_at = self.provider.clock()
                 run.status = "failed"
                 run.sanitized_error = code

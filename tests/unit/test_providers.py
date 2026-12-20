@@ -52,6 +52,9 @@ class FakeProvider:
     def get_health(self):
         return ProviderHealth(provider_id=self.provider_id, initialized=self.validated)
 
+    async def aclose(self):
+        pass
+
 
 def settings():
     return AppSettings(

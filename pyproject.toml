@@ -36,6 +36,7 @@ include = ["app*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --disable-warnings"
+markers = ["live: opt-in local credential checks; never executed in CI"]
 
 [tool.ruff]
 target-version = "py312"
@@ -45,6 +46,6 @@ line-length = 100
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.pyright]
-include = ["app/config", "app/domain/filters.py", "app/domain/periods.py", "app/providers/base.py", "app/providers/capabilities.py", "scripts/backup_database.py", "scripts/smoke_deployment.py"]
+include = ["app", "scripts"]
 pythonVersion = "3.12"
 typeCheckingMode = "basic"

@@ -62,9 +62,9 @@ class OrganisationSynchronizer:
             await self.provider.validate_configuration()
             result = await self.provider.collect()
             with Session(self.engine) as session, session.begin():
-                state = session.scalar(
+                state = session.scalars(
                     select(ProviderState).where(ProviderState.provider_id == provider_id)
-                )
+                ).one()
                 self._identity(state)
                 repository = ObservationRepository(session, provider_id)
                 for key in result.checkpoint or {}:
@@ -97,7 +97,7 @@ class OrganisationSynchronizer:
                 state.last_error_code = result.warnings[0].value if result.warnings else None
                 if not result.partial:
                     state.last_success_at = result.collection_completed_at
-                run = session.get(SyncRun, run_id)
+                run = session.scalars(select(SyncRun).where(SyncRun.id == run_id)).one()
                 run.completed_at = result.collection_completed_at
                 run.status = "partial" if result.partial else "success"
                 run.records_received = run.records_written = len(result.observations)
@@ -106,11 +106,11 @@ class OrganisationSynchronizer:
         except (ProviderError, SQLAlchemyError, ValueError) as error:
             code = error.code.value if isinstance(error, ProviderError) else "storage_error"
             with Session(self.engine) as session, session.begin():
-                state = session.scalar(
+                state = session.scalars(
                     select(ProviderState).where(ProviderState.provider_id == provider_id)
-                )
+                ).one()
                 state.last_error_code = code
-                run = session.get(SyncRun, run_id)
+                run = session.scalars(select(SyncRun).where(SyncRun.id == run_id)).one()
                 run.completed_at = self.provider.clock()
                 run.status = "failed"
                 run.sanitized_error = code

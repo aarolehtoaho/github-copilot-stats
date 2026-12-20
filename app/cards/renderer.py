@@ -342,10 +342,10 @@ def render_card(
                         "net": _number(net.value) if net else "not reported",
                         "reconciled": reconciled,
                         "discount_width": round(plot_width * _ratio(discount.value, gross.value), 3)
-                        if reconciled
+                        if reconciled and discount is not None
                         else 0,
                         "net_width": round(plot_width * _ratio(net.value, gross.value), 3)
-                        if reconciled
+                        if reconciled and net is not None
                         else 0,
                         "discount_raw": format(discount.value, "f") if discount else "",
                         "net_raw": format(net.value, "f") if net else "",

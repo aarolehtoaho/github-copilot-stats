@@ -30,7 +30,7 @@ jobs:
         run: |
           ruff check .
           ruff format --check .
-      - name: Check typed modules
+      - name: Check all application and script types
         run: pyright --pythonpath "$(command -v python)"
       - name: Run entire test suite
         run: python -m pytest

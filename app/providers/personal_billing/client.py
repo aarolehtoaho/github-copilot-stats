@@ -1,7 +1,7 @@
 import asyncio
 import json
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
@@ -130,7 +130,7 @@ class BillingClient:
             raise ProviderError(ProviderErrorCode.RATE_LIMITED) from None
         return float(delay)
 
-    async def _get(self, path: str, *, params: dict[str, int] | None = None) -> dict:
+    async def _get(self, path: str, *, params: Mapping[str, str | int] | None = None) -> dict:
         if self._client.is_closed:
             raise ProviderError(ProviderErrorCode.CONFIGURATION) from None
         for attempt in range(self._max_retries + 1):

@@ -63,13 +63,18 @@ class AggregatedStats:
 def _exact_sum(values: Iterable[Decimal]) -> Decimal:
     # Integer coefficients avoid rounding, even under a caller's tiny Decimal context.
     parts = [value.as_tuple() for value in values]
-    exponent = min(part.exponent for part in parts)
-    coefficient = 0
+    exponents = []
     for part in parts:
+        if not isinstance(part.exponent, int):
+            raise ValueError("Only finite decimal values can be summed")
+        exponents.append(part.exponent)
+    exponent = min(exponents)
+    coefficient = 0
+    for part, part_exponent in zip(parts, exponents, strict=True):
         digits = 0
         for digit in part.digits:
             digits = digits * 10 + digit
-        coefficient += (-1 if part.sign else 1) * digits * 10 ** (part.exponent - exponent)
+        coefficient += (-1 if part.sign else 1) * digits * 10 ** (part_exponent - exponent)
     result = Decimal(coefficient).as_tuple()
     return Decimal((result.sign, result.digits, exponent))
 
@@ -152,8 +157,7 @@ def aggregate_observations(
         definition = METRIC_REGISTRY.get(observation.metric_key, capabilities.provider_id)
         if definition.aggregation != Aggregation.SUM or not definition.additive:
             raise ValueError("Metric does not support additive totals")
-        lower = observation.period_start or observation.event_timestamp
-        upper = observation.period_end or observation.event_timestamp
+        lower, upper = observation.time_bounds
         if start is not None and lower < start:
             continue
         if end is not None and (
@@ -165,9 +169,7 @@ def aggregate_observations(
             if observation.period_start is not None:
                 missing_points.add((observation.metric_key, observation.unit, lower, upper))
             elif TimeGranularity.EVENT in capabilities.time_granularities:
-                day_start = observation.event_timestamp.replace(
-                    hour=0, minute=0, second=0, microsecond=0
-                )
+                day_start = lower.replace(hour=0, minute=0, second=0, microsecond=0)
                 event_missing.add(
                     (
                         observation.metric_key,
@@ -192,9 +194,7 @@ def aggregate_observations(
             )
             intervals.setdefault(group, []).append(observation)
         elif TimeGranularity.EVENT in capabilities.time_granularities:
-            day_start = observation.event_timestamp.replace(
-                hour=0, minute=0, second=0, microsecond=0
-            )
+            day_start = lower.replace(hour=0, minute=0, second=0, microsecond=0)
             event_values.setdefault(
                 (
                     observation.metric_key,
@@ -206,9 +206,9 @@ def aggregate_observations(
             ).append(observation.numeric_value)
 
     for group in intervals.values():
-        ordered = sorted(group, key=lambda observation: observation.period_start)
+        ordered = sorted(group, key=lambda observation: observation.time_bounds[0])
         for previous, current in zip(ordered, ordered[1:], strict=False):
-            if current.period_start < previous.period_end:
+            if current.time_bounds[0] < previous.time_bounds[1]:
                 raise ValueError("Overlapping observation intervals cannot be aggregated")
 
     # A known subtotal is not a full total when another retained contributor is unknown.
@@ -277,18 +277,21 @@ def aggregate_observations(
                 tuple(points[stamp] for stamp in sorted(points)),
             )
         )
-    first = min((row.period_start or row.event_timestamp for row in metadata_rows), default=None)
-    last = max((row.period_end or row.event_timestamp for row in metadata_rows), default=None)
+    first = min((row.time_bounds[0] for row in metadata_rows), default=None)
+    last = max((row.time_bounds[1] for row in metadata_rows), default=None)
     updated = max((row.observed_at for row in metadata_rows), default=None)
     collected = [row.observed_at for row in metadata_rows]
-    dimension_values = {}
+    dimension_values: dict[tuple[str, str, str, str], list[Decimal]] = {}
     for row in retained:
+        if row.numeric_value is None:
+            raise ValueError("Retained dimension observation is missing its numeric value")
         for dimension in ("model", "language"):
             if dimension in row.dimensions:
                 key = (row.metric_key, row.unit, dimension, row.dimensions[dimension])
                 dimension_values.setdefault(key, []).append(row.numeric_value)
     breakdowns = tuple(
-        DimensionTotal(*key, _exact_sum(items)) for key, items in sorted(dimension_values.items())
+        DimensionTotal(metric, unit, dimension, label, _exact_sum(items))
+        for (metric, unit, dimension, label), items in sorted(dimension_values.items())
     )
     return AggregatedStats(
         capabilities.provider_id,

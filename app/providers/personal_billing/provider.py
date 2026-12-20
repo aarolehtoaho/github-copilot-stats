@@ -85,7 +85,7 @@ class PersonalBillingProvider:
         self._health.last_attempt_at = started
         observations = []
         warnings = []
-        completed_periods: dict[str, str] = {}
+        completed_periods: dict[str, str | int | bool | None] = {}
         capabilities = self.get_capabilities()
         current = started.year * 12 + started.month - 1
         for report_type in self.report_types:

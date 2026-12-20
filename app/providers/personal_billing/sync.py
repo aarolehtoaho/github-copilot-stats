@@ -57,9 +57,9 @@ class BillingSynchronizer:
             await self.provider.validate_configuration()
             result = await self.provider.collect()
             with Session(self.engine) as session, session.begin():
-                state = session.scalar(
+                state = session.scalars(
                     select(ProviderState).where(ProviderState.provider_id == provider_id)
-                )
+                ).one()
                 repository = ObservationRepository(session, provider_id)
                 # Remove deleted rows and newly missing fields only from successful snapshots.
                 for key in result.checkpoint or {}:
@@ -96,7 +96,7 @@ class BillingSynchronizer:
                 state.last_error_code = result.warnings[0].value if result.warnings else None
                 if not result.partial:
                     state.last_success_at = result.collection_completed_at
-                run = session.get(SyncRun, run_id)
+                run = session.scalars(select(SyncRun).where(SyncRun.id == run_id)).one()
                 run.completed_at = result.collection_completed_at
                 run.status = "partial" if result.partial else "success"
                 run.records_received = len(result.observations)
@@ -106,11 +106,11 @@ class BillingSynchronizer:
         except (ProviderError, SQLAlchemyError, ValueError) as error:
             code = error.code.value if isinstance(error, ProviderError) else "storage_error"
             with Session(self.engine) as session, session.begin():
-                state = session.scalar(
+                state = session.scalars(
                     select(ProviderState).where(ProviderState.provider_id == provider_id)
-                )
+                ).one()
                 state.last_error_code = code
-                run = session.get(SyncRun, run_id)
+                run = session.scalars(select(SyncRun).where(SyncRun.id == run_id)).one()
                 run.status = "failed"
                 run.completed_at = self.provider.clock()
                 run.sanitized_error = code

@@ -22,7 +22,7 @@ def main() -> int:
         return 1
 
     print(
-        f"Valid configuration: provider={settings.data_provider.value}, "
+        f"Valid configuration: provider={settings.selected_provider.value}, "
         f"yaml_provider={config.data_source.provider.value}"
     )
     return 0

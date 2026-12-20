@@ -40,3 +40,15 @@ Do not log signed report URLs or forward your GitHub token to report storage.
 See [configuration](../CONFIGURATION.md), [compatibility](../API_COMPATIBILITY.md),
 and [deployment](../DEPLOYMENT.md). Readiness verifies storage, not live eligibility;
 check worker logs for sanitized collection failures.
+
+Optional local validation:
+
+```bash
+python -m pytest tests/live -k managed --run-live -rs
+```
+
+The check reads `.env` (environment overrides it), makes bounded real report requests,
+and validates normalization without modifying your database or saving reports. It
+skips if no organization/enterprise target or credentials are configured, so personal
+users do not need a managed account. Configured access failures are sanitized test
+failures, not silently skipped. Live checks never run in CI.

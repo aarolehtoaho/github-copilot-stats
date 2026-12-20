@@ -12,7 +12,7 @@ class ProviderRegistry:
         self._factories = {ProviderId(key): factory for key, factory in factories.items()}
 
     def create(self, settings: AppSettings) -> Provider:
-        factory = self._factories.get(settings.data_provider)
+        factory = self._factories.get(settings.selected_provider)
         if factory is None:
             raise ProviderError(ProviderErrorCode.UNSUPPORTED)
         provider = factory(settings)

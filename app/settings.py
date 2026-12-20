@@ -40,6 +40,18 @@ class AppSettings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     config_path: Path = Path("config/config.yml")
 
+    @property
+    def selected_provider(self) -> ProviderId:
+        if self.data_provider is None:
+            raise ValueError("A provider must be selected")
+        return self.data_provider
+
+    @property
+    def username(self) -> str:
+        if not self.github_username:
+            raise ValueError("GITHUB_USERNAME is required")
+        return self.github_username
+
     @model_validator(mode="after")
     def validate_selected_provider(self) -> "AppSettings":
         if self.data_provider is None:
@@ -93,4 +105,4 @@ def load_settings() -> AppSettings:
     if config_path.exists():
         values["config_path"] = config_path
 
-    return AppSettings(**values)
+    return AppSettings.model_validate(values)

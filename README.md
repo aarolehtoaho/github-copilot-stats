@@ -249,6 +249,20 @@ The initial product is a single-user self-hosted instance. It is not a public mu
 
 ## Local run
 
+Optional credential-backed checks run only locally:
+
+```bash
+pip install -e ".[dev]"
+python -m pytest tests/live --run-live -rs
+```
+
+These checks read local `.env` values (environment variables override them), report
+missing/placeholders as skips, and never run in CI or without `--run-live`. Billing
+and managed-report checks make bounded read-only GitHub requests without writing your
+database. The OTel check validates the configured key against an isolated local receiver;
+it does not certify native VS Code exporter compatibility. See the
+[OTel setup guide](docs/providers/OPENTELEMETRY.md) for key generation and runtime settings.
+
 ```bash
 python -m venv .venv
 source .venv/bin/activate

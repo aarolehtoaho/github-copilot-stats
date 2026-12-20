@@ -17,6 +17,7 @@ from tempfile import TemporaryDirectory
 import httpx
 from alembic import command
 from alembic.config import Config
+from pydantic import SecretStr
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -178,14 +179,16 @@ async def collect_case(
                 return httpx.Response(200, content=encode_fixture_json(payload).encode("utf-8"))
         raise ValueError("Unexpected demo endpoint")
 
-    settings = AppSettings(
-        _env_file=None,
-        github_username=username,
-        github_token=DEMO_TOKEN,
-        data_provider=ProviderId.PERSONAL_BILLING,
+    settings = AppSettings.model_validate(
+        {
+            "_env_file": None,
+            "github_username": username,
+            "github_token": DEMO_TOKEN,
+            "data_provider": ProviderId.PERSONAL_BILLING,
+        }
     )
     client = BillingClient(
-        settings.github_token, transport=httpx.MockTransport(respond), max_retries=0
+        SecretStr(DEMO_TOKEN), transport=httpx.MockTransport(respond), max_retries=0
     )
     provider = PersonalBillingProvider(
         settings,
@@ -207,6 +210,8 @@ async def collect_case(
             engine = create_engine(database_url)
             try:
                 result = await BillingSynchronizer(engine, provider).run(force=True)
+                if result is None:
+                    raise ValueError("Forced billing preview collection was skipped")
                 capabilities = provider.get_capabilities()
                 with Session(engine) as session:
                     rows = ObservationRepository(
@@ -275,13 +280,15 @@ async def collect_organisation_case(fixture: dict, case: str):
             ).encode(),
         )
 
-    settings = AppSettings(
-        _env_file=None,
-        data_provider=ProviderId.ORGANISATION,
-        github_username=fixture["username"],
-        github_token=DEMO_TOKEN,
-        github_organisation=target if scope == "organisation" else None,
-        github_enterprise=target if scope == "enterprise" else None,
+    settings = AppSettings.model_validate(
+        {
+            "_env_file": None,
+            "data_provider": ProviderId.ORGANISATION,
+            "github_username": fixture["username"],
+            "github_token": DEMO_TOKEN,
+            "github_organisation": target if scope == "organisation" else None,
+            "github_enterprise": target if scope == "enterprise" else None,
+        }
     )
     config = OrganisationConfig(
         scope=scope,
@@ -290,7 +297,7 @@ async def collect_organisation_case(fixture: dict, case: str):
         download_allowed_hosts=("reports.example.test",),
     )
     client = OrganisationClient(
-        settings.github_token,
+        SecretStr(DEMO_TOKEN),
         download_allowed_hosts=config.download_allowed_hosts,
         transport=httpx.MockTransport(api),
         download_transport=httpx.MockTransport(download),
@@ -307,6 +314,8 @@ async def collect_organisation_case(fixture: dict, case: str):
             engine = create_engine(url)
             try:
                 result = await OrganisationSynchronizer(engine, provider).run(force=True)
+                if result is None:
+                    raise ValueError("Forced organization preview collection was skipped")
                 capabilities = provider.get_capabilities()
                 with Session(engine) as session:
                     rows = ObservationRepository(
@@ -325,11 +334,13 @@ async def collect_opentelemetry_case(fixture: dict, case: str = "normal"):
     now = datetime.fromisoformat(fixture["collected_at"])
     username = fixture["username"]
 
-    settings = AppSettings(
-        _env_file=None,
-        github_username=username,
-        data_provider=ProviderId.OPENTELEMETRY,
-        otel_ingest_token=DEMO_TOKEN,
+    settings = AppSettings.model_validate(
+        {
+            "_env_file": None,
+            "github_username": username,
+            "data_provider": ProviderId.OPENTELEMETRY,
+            "otel_ingest_token": DEMO_TOKEN,
+        }
     )
     provider = OpenTelemetryProvider(
         settings,
@@ -558,6 +569,8 @@ def main() -> int:
 
     print(f"Generated {total_cases} SVG/PNG previews.")
     print(f"Demos: {arguments.output_dir}")
+    if last_artifacts_dir is None:
+        raise ValueError("No provider preview gallery was generated")
     print(f"Gallery: {last_artifacts_dir / 'index.html'}")
     return 0
 

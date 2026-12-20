@@ -128,6 +128,11 @@ def test_collect_before_validation_raises():
 
 
 def test_invalid_event_types_are_rejected():
+    for event_type in (None, [], {}):
+        with pytest.raises(ProviderError) as invalid:
+            normalize_event({"event_type": event_type}, observed_at=NOW)
+        assert invalid.value.code == ProviderErrorCode.INVALID_PAYLOAD
+
     with pytest.raises(ProviderError) as error:
         normalize_event(
             {"event_type": "unknown.event", "time_unix_nano": "2026-12-19T12:00:00+00:00"},

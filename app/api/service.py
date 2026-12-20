@@ -29,7 +29,7 @@ class StatsService:
     ):
         self.engine, self.settings, self.config = engine, settings, config
         self.capabilities = capabilities
-        self.identity = identity or {"username": settings.github_username.casefold()}
+        self.identity = identity or {"username": settings.username.casefold()}
         self.clock = lambda: datetime.now(UTC)
         self.timer = monotonic
         self.lock = RLock()
@@ -84,7 +84,11 @@ class StatsService:
             revision = self.connection.exec_driver_sql("PRAGMA data_version").scalar_one()
             now = self.clock()
             key = (revision, self.config.model_dump_json(), now.date())
-            if self.cached_key == key and self.timer() < self.expires_at:
+            if (
+                self.cached is not None
+                and self.cached_key == key
+                and self.timer() < self.expires_at
+            ):
                 return self.cached
             with Session(self.engine) as session:
                 state = session.scalar(
@@ -94,7 +98,7 @@ class StatsService:
                 )
                 self.check_identity(state)
                 observations = ObservationRepository(
-                    session, self.settings.data_provider
+                    session, self.settings.selected_provider
                 ).list_observations()
                 stats = aggregate_for_period(
                     observations,
@@ -112,7 +116,7 @@ class StatsService:
                 partial = latest is not None and latest.status in {"partial", "failed"}
                 code = state.last_error_code if state is not None else None
                 warnings = [code] if code in {item.value for item in ProviderErrorCode} else []
-            source_config = getattr(self.config.data_source, self.settings.data_provider.value)
+            source_config = getattr(self.config.data_source, self.settings.selected_provider.value)
             stale = bool(
                 stats.last_updated_at is not None
                 and now - stats.last_updated_at > source_config.sync_interval_delta * 2
@@ -123,7 +127,7 @@ class StatsService:
                 warnings.append("no_data")
             caps = self.capabilities
             response = StatsResponse(
-                username=self.settings.github_username,
+                username=self.settings.username,
                 provider_id=caps.provider_id,
                 generated_at=now,
                 last_updated_at=stats.last_updated_at,
@@ -152,7 +156,7 @@ class StatsService:
             svg = render_card(
                 stats,
                 caps,
-                username=self.settings.github_username,
+                username=self.settings.username,
                 **self.config.card.model_dump(exclude={"sections"}),
                 sections=self.config.card.sections,
                 partial=partial,

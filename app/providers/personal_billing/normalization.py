@@ -138,7 +138,11 @@ def normalize_report(
                 previous = group.get(metric, (Decimal(0), unit))[0]
                 # Align both coefficients and leave room for a carry, independent
                 # of the caller's Decimal context and the source's precision.
-                exponent = min(previous.as_tuple().exponent, value.as_tuple().exponent)
+                previous_exponent = previous.as_tuple().exponent
+                value_exponent = value.as_tuple().exponent
+                if not isinstance(previous_exponent, int) or not isinstance(value_exponent, int):
+                    raise ValueError("Only finite report values can be summed")
+                exponent = min(previous_exponent, value_exponent)
                 with localcontext() as context:
                     context.prec = max(previous.adjusted(), value.adjusted(), 0) - exponent + 2
                     group[metric] = (previous + value, unit)

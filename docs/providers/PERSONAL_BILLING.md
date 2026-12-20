@@ -29,5 +29,17 @@ Amounts have no assumed currency. Failed collections retain previously collected
 The token identity must match the configured username. Use separate storage when
 changing accounts rather than mixing history.
 
+Optionally verify the configured account locally:
+
+```bash
+python -m pytest tests/live -k personal --run-live -rs
+```
+
+The check reads `.env` (environment variables override it), validates token identity,
+and fetches the current month's enabled default reports through the real provider.
+It does not write your database or save source payloads. Missing/placeholders skip
+with key names reported; a configured but invalid token or unavailable report fails
+with a sanitized category. Live checks never run in CI.
+
 See [collection options](../CONFIGURATION.md), [account compatibility](../API_COMPATIBILITY.md),
 and [HTTPS, backups, and credential rotation](../DEPLOYMENT.md).
