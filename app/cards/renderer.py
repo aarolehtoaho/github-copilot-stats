@@ -46,7 +46,7 @@ _TEMPLATE = Environment(autoescape=True, undefined=StrictUndefined).from_string(
 <desc id="card-desc">{{ description }}</desc>
 <rect x="0.5" y="0.5" width="{{ width - 1 }}" height="{{ height - 1 }}" rx="18"
       fill="{{ palette.background }}" stroke="{{ palette.border }}"/>
-<g font-family="DejaVu Sans, sans-serif" fill="{{ palette.text }}">
+<g font-family="Noto Sans, sans-serif" fill="{{ palette.text }}">
   <rect x="28" y="24" width="30" height="4" rx="2" fill="{{ input_color }}"/>
   <text x="{{ width - 28 }}" y="29" text-anchor="end" font-size="10"
         fill="{{ palette.muted }}">{{ status }}</text>

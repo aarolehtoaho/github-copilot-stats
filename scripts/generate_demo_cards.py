@@ -4,6 +4,8 @@ import argparse
 import asyncio
 import html
 import json
+import os
+import subprocess
 import sys
 from copy import deepcopy
 from dataclasses import dataclass
@@ -41,6 +43,23 @@ from app.settings import AppSettings, ProviderId  # noqa: E402
 
 CASES = ("normal", "empty", "zero-missing", "partial", "escaped", "stale", "history", "filtered")
 DEMO_TOKEN = "synthetic-demo-token"
+PREVIEW_FONT_CONFIG = ROOT / "scripts/fonts/fonts.conf"
+
+
+def verify_preview_fonts() -> None:
+    for family, filename in (
+        ("Noto Sans", "NotoSans-Regular.ttf"),
+        ("Noto Sans:style=Bold", "NotoSans-Bold.ttf"),
+    ):
+        result = subprocess.run(
+            ["fc-match", "--format=%{file}", family],
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**os.environ, "FONTCONFIG_FILE": str(PREVIEW_FONT_CONFIG)},
+        )
+        if result.stdout != str(PREVIEW_FONT_CONFIG.parent / filename):
+            raise ValueError("Preview Noto Sans fonts unavailable; refusing fallback baselines")
 
 
 def encode_fixture_json(value: object) -> str:
@@ -360,6 +379,9 @@ def _generate_demo(
     baseline_dir: Path | None = None,
     provider: ProviderId = ProviderId.PERSONAL_BILLING,
 ) -> tuple[DemoCase, ...]:
+    verify_preview_fonts()
+    # Cairo initializes Fontconfig on first use; isolate previews from host font versions.
+    os.environ["FONTCONFIG_FILE"] = str(PREVIEW_FONT_CONFIG)
     import cairosvg
 
     fixture = json.loads(fixture_path.read_text(encoding="utf-8"), parse_float=Decimal)
@@ -525,10 +547,10 @@ def main() -> int:
                 artifacts_dir,
                 baseline_dir=baseline_dir,
             )
-        except (ImportError, OSError, ValueError):
+        except (ImportError, OSError, ValueError, subprocess.CalledProcessError):
             print(
                 "Demo generation failed; install .[dev] and verify the "
-                "synthetic fixture/rasterizer."
+                "synthetic fixture/rasterizer and Noto Sans fonts (fontconfig)."
             )
             return 1
         total_cases += sum(len(case.svg_paths) for case in cases)

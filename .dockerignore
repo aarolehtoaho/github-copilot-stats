@@ -10,5 +10,6 @@ agents
 htmlcov
 **/__pycache__
 **/*.pyc
-data/*.db*
+data
+**/*.db*
 config/config.yml

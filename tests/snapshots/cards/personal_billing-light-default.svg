@@ -4,7 +4,7 @@
 <desc id="card-desc">AI credits: discount: 420 credits; AI credits: gross: 600 credits; AI credits: net: 180 credits; Billing amount: discount: 6 source_amount; Billing amount: gross: 12 source_amount; Billing amount: net: 6 source_amount; Premium Requests amount: discount: 6 source_amount; Premium Requests amount: gross: 6 source_amount; Premium Requests amount: net: 0 source_amount; Premium requests: discount: 30 requests; Premium requests: net: 0 requests; Premium requests: gross: 30 requests; Tokens: cache read: 4800 tokens; Tokens: cache write: 1200 tokens; Tokens: image input: 600 tokens; Tokens: image output: 300 tokens; Tokens: input: 29100 tokens; Tokens: output: 12100 tokens; model: GPT-5: 600 credits; Jul 2026 - Dec 2026</desc>
 <rect x="0.5" y="0.5" width="759" height="879" rx="18"
       fill="#ffffff" stroke="#d0d7de"/>
-<g font-family="DejaVu Sans, sans-serif" fill="#24292f">
+<g font-family="Noto Sans, sans-serif" fill="#24292f">
   <rect x="28" y="24" width="30" height="4" rx="2" fill="#3b82f6"/>
   <text x="732" y="29" text-anchor="end" font-size="10"
         fill="#64748b">RETAINED HISTORY</text>

@@ -86,6 +86,12 @@ class OpenTelemetryConfig(BaseModel):
     max_payload_bytes: int = Field(default=1_048_576, ge=1024, le=16_777_216)
     requests_per_minute: int = Field(default=60, ge=1, le=6000)
 
+    @model_validator(mode="after")
+    def validate_privacy(self) -> Self:
+        if self.content_capture or not self.require_authentication:
+            raise ValueError("OpenTelemetry requires authentication and forbids content capture")
+        return self
+
     @property
     def sync_interval_delta(self) -> timedelta:
         return sync_interval(self.sync_interval)

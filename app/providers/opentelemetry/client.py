@@ -1,3 +1,4 @@
+from hashlib import sha256
 from hmac import compare_digest
 
 from pydantic import SecretStr
@@ -14,15 +15,18 @@ class OpenTelemetryClient:
     """
 
     def __init__(self, ingest_token: SecretStr | None, max_retries: int = 0) -> None:
-        self._ingest_token = ingest_token
+        self._ingest_token_hash = (
+            sha256(ingest_token.get_secret_value().encode()).digest()
+            if ingest_token and ingest_token.get_secret_value()
+            else None
+        )
         self._max_retries = max_retries
 
     def validate_ingest_token(self, provided: str | None) -> None:
-        expected = self._ingest_token.get_secret_value() if self._ingest_token else None
         if (
-            not expected
+            self._ingest_token_hash is None
             or provided is None
-            or not compare_digest(provided.encode(), expected.encode())
+            or not compare_digest(sha256(provided.encode()).digest(), self._ingest_token_hash)
         ):
             raise ProviderError(ProviderErrorCode.AUTHENTICATION)
 

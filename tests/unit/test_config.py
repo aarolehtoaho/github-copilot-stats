@@ -12,6 +12,16 @@ def test_complete_example_config_loads() -> None:
     assert config.stats.history.period == 30
 
 
+@pytest.mark.parametrize("options", [{"content_capture": True}, {"require_authentication": False}])
+def test_telemetry_cannot_disable_privacy_or_authentication(options):
+    from pydantic import ValidationError
+
+    from app.config.schema import OpenTelemetryConfig
+
+    with pytest.raises(ValidationError, match="requires authentication"):
+        OpenTelemetryConfig(**options)
+
+
 def test_history_period_and_filters_are_configurable(tmp_path: Path) -> None:
     path = tmp_path / "config.yml"
     path.write_text(

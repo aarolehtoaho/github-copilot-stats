@@ -4,7 +4,7 @@
 <desc id="card-desc">AI credits used: 20 credits; CLI requests: 78 count; CLI sessions: 19 count; CLI input tokens: 41200 tokens; CLI output tokens: 15300 tokens; Code acceptance activities: 62 count; Code generation activities: 96 count; User interactions: 70 count; VS Code agent sessions: 2 count; VS Code agent user messages: 6 count; 12 Dec 2026 - 18 Dec 2026</desc>
 <rect x="0.5" y="0.5" width="759" height="765" rx="18"
       fill="#101820" stroke="#31404e"/>
-<g font-family="DejaVu Sans, sans-serif" fill="#e6edf3">
+<g font-family="Noto Sans, sans-serif" fill="#e6edf3">
   <rect x="28" y="24" width="30" height="4" rx="2" fill="#3b82f6"/>
   <text x="732" y="29" text-anchor="end" font-size="10"
         fill="#96a9bc">RETAINED HISTORY</text>
@@ -150,6 +150,7 @@
 
 
   <text x="28" y="484" font-size="11" fill="#96a9bc">CLI requests</text>
+
   <rect x="28" y="493" width="704" height="8" rx="4"
         fill="#293847"/>
   <rect x="28" y="493" width="572.0" height="8" rx="4"
@@ -196,6 +197,7 @@
         fill="#3b82f6"/>
   <text x="732" y="660" text-anchor="end" font-size="11">
     2 count</text>
+
 
 
   <line x1="28" y1="723" x2="732" y2="723"

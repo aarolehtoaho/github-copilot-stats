@@ -33,7 +33,7 @@ def test_ci_dependencies_tests_generation_and_upload(workflow):
     steps = workflow["jobs"]["test-and-demo"]["steps"]
     commands = [step["run"] for step in steps if "run" in step]
     assert commands[:4] == [
-        "sudo apt-get update\nsudo apt-get install -y libcairo2 fonts-dejavu-core\n",
+        "sudo apt-get update\nsudo apt-get install -y libcairo2 fontconfig\n",
         'pip install -e ".[dev]"',
         "python -m pytest",
         "python scripts/generate_demo_cards.py",

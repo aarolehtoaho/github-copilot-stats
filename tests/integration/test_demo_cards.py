@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import subprocess
 from decimal import Decimal
 from xml.etree import ElementTree
 
@@ -16,7 +17,20 @@ from scripts.generate_demo_cards import (
     collect_organisation_case,
     generate_organisation_demo,
     generate_personal_demo,
+    verify_preview_fonts,
 )
+
+
+@pytest.mark.parametrize("missing", ["Noto Sans", "Noto Sans:style=Bold"])
+def test_preview_fonts_reject_silent_fallback(monkeypatch, missing):
+    def match(command, **kwargs):
+        filename = "NotoSans-Bold.ttf" if command[-1].endswith("Bold") else "NotoSans-Regular.ttf"
+        path = "/fallback.ttf" if command[-1] == missing else str(ROOT / "scripts/fonts" / filename)
+        return subprocess.CompletedProcess(command, 0, stdout=path)
+
+    monkeypatch.setattr("scripts.generate_demo_cards.subprocess.run", match)
+    with pytest.raises(ValueError, match="refusing fallback"):
+        verify_preview_fonts()
 
 
 @pytest.fixture(scope="module")

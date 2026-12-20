@@ -4,7 +4,7 @@
 <desc id="card-desc">Agent sessions: 2 count; Chat messages: 6 count; Model requests: 30 requests; Input tokens: 22300 tokens; Output tokens: 9100 tokens; 12 Dec 2026 - 18 Dec 2026</desc>
 <rect x="0.5" y="0.5" width="539" height="583" rx="18"
       fill="#101820" stroke="#31404e"/>
-<g font-family="DejaVu Sans, sans-serif" fill="#e6edf3">
+<g font-family="Noto Sans, sans-serif" fill="#e6edf3">
   <rect x="28" y="24" width="30" height="4" rx="2" fill="#3b82f6"/>
   <text x="512" y="29" text-anchor="end" font-size="10"
         fill="#96a9bc">RETAINED HISTORY</text>

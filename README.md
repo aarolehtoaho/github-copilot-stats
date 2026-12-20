@@ -84,8 +84,8 @@ Only one provider is active per installation. The providers share an application
 - Local monthly history with precise amounts and separate token categories.
 - Configurable report selection, backfill, and collection intervals.
 - Configurable history windows (including all retained data) and dimension filters that do not alter stored observations.
-- Manual collection that can be invoked by your deployment's scheduler.
-- Docker Compose deployment with a persistent local database.
+- Separate polling worker or manual collection invoked by your scheduler.
+- Non-root Docker Compose deployment with automatic migrations and persistent storage.
 - Health and readiness endpoints.
 
 ## Preview / embed
@@ -163,20 +163,19 @@ Configure report selection, the number of months to backfill, and the collection
 ### 4. Deploy
 
 ```bash
-docker compose up -d --build
-curl http://localhost:8000/health
+docker compose --profile polling up -d --build
+curl http://localhost:8000/ready
 ```
 
-Initialize the database and collect personal billing reports:
+Compose migrates the database before startup; the polling profile runs a separate
+worker for personal billing or organization/enterprise collection. The default six-hour
+attempt interval and historical checkpoints prevent unnecessary polling. For OTel,
+enable the receiver and start without `--profile polling`; ingestion needs no worker.
+See [Configuration](docs/CONFIGURATION.md) for backfill and optional reports.
 
-```bash
-docker compose exec copilot-stats alembic upgrade head
-docker compose exec copilot-stats python -m scripts.sync_once
-```
-
-Run the collector explicitly or schedule repeated invocations for updates. The default six-hour attempt interval and historical checkpoints prevent unnecessary polling. Collection does not start automatically with the web service. See [Configuration](docs/CONFIGURATION.md) for backfill and optional report settings, and confirm that your account can access the selected GitHub reports.
-
-Use a persistent volume for the database. Configure HTTPS for public deployments. See `docs/DEPLOYMENT.md`.
+The backend binds only to loopback. Configure HTTPS through a reverse proxy for public
+deployments. See [Deployment](docs/DEPLOYMENT.md) for credentials, backups, restores,
+existing-volume permissions, and manual collection.
 
 ### 5. Embed the card
 
@@ -232,6 +231,7 @@ The initial product is a single-user self-hosted instance. It is not a public mu
 - Public cards expose configured aggregate sections; the JSON route exposes selected normalized aggregates. Disable `api.public_json.enabled` if those aggregates should not be public.
 - Use HTTPS and rotate credentials if exposed.
 - Persist the database volume and back it up if history matters.
+- OTel authentication is mandatory; prompt, response, and code capture cannot be enabled.
 
 ## Important metric semantics
 

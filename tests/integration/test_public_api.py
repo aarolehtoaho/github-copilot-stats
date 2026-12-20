@@ -177,6 +177,18 @@ def test_empty_state_and_real_database_readiness(server):
     assert "otel-secret" not in client.get("/ready").text
 
 
+def test_security_headers_cover_success_and_error_without_blocking_svg_embedding(server):
+    client, _ = server()
+    for path in ("/health", "/ready", "/alice.svg", "/api/bob", "/docs", "/openapi.json"):
+        response = client.get(path)
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert "default-src 'none'" in response.headers["content-security-policy"]
+        assert "x-frame-options" not in response.headers
+    assert client.get("/docs").status_code == 404
+    assert client.get("/openapi.json").status_code == 404
+
+
 def test_etags_cache_hit_ttl_config_and_cross_process_commit_invalidation(server, monkeypatch):
     client, service = server()
     write_value(service, "1")
