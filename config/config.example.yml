@@ -22,6 +22,9 @@ data_source:
     require_authentication: true
     accepted_clock_skew_seconds: 300
     retention_days: 0
+    # Limits apply before and after gzip decompression, per authenticated instance.
+    max_payload_bytes: 1048576
+    requests_per_minute: 60
 
 stats:
   history:

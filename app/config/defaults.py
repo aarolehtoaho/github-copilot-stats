@@ -20,6 +20,8 @@ DEFAULT_CONFIG = {
             "require_authentication": True,
             "accepted_clock_skew_seconds": 300,
             "retention_days": 0,
+            "max_payload_bytes": 1_048_576,
+            "requests_per_minute": 60,
         },
     },
     "stats": {"history": {"period": 30, "filters": {"include": [], "exclude": []}}},

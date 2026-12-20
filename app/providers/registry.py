@@ -11,7 +11,7 @@ class ProviderRegistry:
     def __init__(self, factories: Mapping[ProviderId, ProviderFactory]) -> None:
         self._factories = {ProviderId(key): factory for key, factory in factories.items()}
 
-    async def initialize(self, settings: AppSettings) -> Provider:
+    def create(self, settings: AppSettings) -> Provider:
         factory = self._factories.get(settings.data_provider)
         if factory is None:
             raise ProviderError(ProviderErrorCode.UNSUPPORTED)
@@ -25,6 +25,10 @@ class ProviderRegistry:
             capabilities.validate_metrics()
         except ValueError:
             raise ProviderError(ProviderErrorCode.CONFIGURATION) from None
+        return provider
+
+    async def initialize(self, settings: AppSettings) -> Provider:
+        provider = self.create(settings)
         await provider.validate_configuration()
         return provider
 

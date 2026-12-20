@@ -2,10 +2,15 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from sqlalchemy import create_engine
 
 from app.api.routes import router
+from app.api.service import StatsService
 from app.config.loader import load_public_config
-from app.settings import load_settings
+from app.config.schema import RootConfig
+from app.providers.opentelemetry.receiver import router as telemetry_router
+from app.providers.registry import create_provider_registry
+from app.settings import ProviderId, load_settings
 
 
 @asynccontextmanager
@@ -15,14 +20,41 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     if settings.config_path.exists():
         public_config = load_public_config(settings.config_path)
-        app.state.public_config = public_config
+    else:
+        public_config = RootConfig(
+            app={"username": settings.github_username},
+            data_source={"provider": settings.data_provider},
+        )
+    public_config.app.username = settings.github_username
+    public_config.data_source.provider = settings.data_provider
+    app.state.public_config = public_config
+    app.state.public_config_loaded = settings.config_path.exists()
+    provider = create_provider_registry(
+        public_config.data_source.personal_billing,
+        public_config.data_source.organisation,
+        public_config.data_source.opentelemetry,
+    ).create(settings)
+    engine = create_engine(settings.database_url, connect_args={"check_same_thread": False})
+    app.state.provider = provider
+    identity = {"username": settings.github_username.casefold()}
+    if settings.data_provider == ProviderId.ORGANISATION:
+        identity.update(scope=provider.scope, target=provider.target.casefold())
+    app.state.stats_service = StatsService(
+        engine, settings, public_config, provider.get_capabilities(), identity
+    )
+    try:
+        yield
+    finally:
+        app.state.stats_service.close()
+        engine.dispose()
+        await provider.aclose()
 
-    yield
+
+def create_app() -> FastAPI:
+    application = FastAPI(title="Copilot Stats", version="0.2.0", lifespan=lifespan)
+    application.include_router(router)
+    application.include_router(telemetry_router)
+    return application
 
 
-app = FastAPI(
-    title="Copilot Stats",
-    version="0.2.0",
-    lifespan=lifespan,
-)
-app.include_router(router)
+app = create_app()

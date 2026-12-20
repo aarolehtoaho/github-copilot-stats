@@ -83,6 +83,8 @@ class OpenTelemetryConfig(BaseModel):
     accepted_clock_skew_seconds: int = Field(default=300, ge=0, le=3600)
     retention_days: int = Field(default=0, ge=0)
     sync_interval: str = "1h"
+    max_payload_bytes: int = Field(default=1_048_576, ge=1024, le=16_777_216)
+    requests_per_minute: int = Field(default=60, ge=1, le=6000)
 
     @property
     def sync_interval_delta(self) -> timedelta:

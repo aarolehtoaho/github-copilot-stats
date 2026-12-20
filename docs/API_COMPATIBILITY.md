@@ -4,7 +4,7 @@ Use this guide to check account eligibility, permissions, and data limitations b
 
 ## Available features
 
-Personal billing collection, local storage, and a [static synthetic demo card](demo/personal-billing.svg) are available. Organization/enterprise collection, OpenTelemetry ingestion, live SVG card routes, and the public statistics API are not available in the current release. Configuration options for those features do not enable them.
+Personal billing and organization/enterprise collection, local storage, live SVG cards, and the public statistics API are available. Synthetic previews include [personal billing](demo/personal-billing.svg), [organization](demo/organisation.svg), and [OpenTelemetry](demo/opentelemetry.svg). An authenticated OTLP JSON receiver accepts an explicitly limited metric contract; it does not establish direct VS Code exporter compatibility.
 
 ## Personal billing
 
@@ -28,7 +28,7 @@ See [Configuration](CONFIGURATION.md) for report selection, backfill, manual col
 
 ## Organization and enterprise accounts
 
-Organization/enterprise collection is not available in this release. Personal billing is not a substitute for usage billed to a managed account.
+Organization/enterprise collection downloads reports and filters records to the configured username before storage. Personal billing is not a substitute for usage billed to a managed account.
 
 GitHub's managed-account reports require an eligible organization or enterprise, the appropriate role and token permissions, and an enabled Copilot usage metrics policy. Organization and enterprise permissions differ. Report availability is bounded, and rolling 28-day reports overlap daily history rather than representing additional usage.
 
@@ -36,7 +36,7 @@ Consult GitHub's [Copilot usage metrics documentation](https://docs.github.com/e
 
 ## VS Code OpenTelemetry
 
-OpenTelemetry ingestion is not available in this release. Do not configure VS Code to export to this instance until an ingestion endpoint is available.
+The receiver supports OTLP/HTTP JSON delta sums for the five allowlisted metric names documented in [Configuration](CONFIGURATION.md). Cumulative counters, gauges, histograms, logs, traces, binary protobuf, and arbitrary metric names are not supported. Direct VS Code/Copilot exporter field and metric-name mapping is unverified; do not assume a stock exporter can send compatible data without an explicit translation.
 
 Telemetry collects activity only after it is enabled. It cannot retrieve earlier usage, and each VS Code installation or profile needs its own exporter configuration. Agent Host and local/extension-hosted sessions use different settings. Available events and token fields depend on the runtime and Copilot extension version; ordinary inline-completion acceptance is not guaranteed.
 

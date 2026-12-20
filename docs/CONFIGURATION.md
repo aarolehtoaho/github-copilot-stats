@@ -4,7 +4,7 @@
 
 `DATA_PROVIDER` in the environment overrides `data_source.provider` in YAML. A deployment must still select exactly one provider.
 
-Personal billing collection is available in the current release. Organization/enterprise collection, OpenTelemetry ingestion, and card presentation are not yet available; configuring their options does not enable them. See [Provider compatibility](API_COMPATIBILITY.md).
+Personal billing and organization/enterprise collection, live cards, and JSON statistics are available. OTLP JSON ingestion supports a limited allowlisted delta-metric contract, not a verified direct VS Code exporter integration. See [Provider compatibility](API_COMPATIBILITY.md).
 
 The public YAML file is for non-secret behavior. Secrets remain in environment variables:
 
@@ -87,9 +87,9 @@ stats:
 
 ## Card presentation
 
-The offline card renderer supports `card.theme` values `dark`, `light`, and `midnight`,
-and `card.layout` values `compact`, `default`, and `full`. Live SVG routes are not yet
-available. Compact cards focus on summary tiles and history; default cards add up to
+The card renderer supports `card.theme` values `dark`, `light`, and `midnight`,
+and `card.layout` values `compact`, `default`, and `full`. Compact cards focus on summary
+tiles and history; default cards add up to
 five model/language entries, while full cards include up to ten entries and exact
 metric and collection metadata. Additional entries are explicitly marked omitted.
 
@@ -104,3 +104,61 @@ tooltips retain exact values.
 These settings never enable unsupported metrics or change stored data. Model and
 language bars compare one provider-specific metric and unit at a time; they are not
 percentages of all usage. Missing or incomplete metrics are omitted, not shown as zero.
+
+## Public routes and caching
+
+`/{username}` and `/{username}.svg` serve the same self-contained SVG. `/api/{username}`
+returns selected normalized metrics, chart series, capabilities, and collection metadata;
+Decimal values are JSON strings to retain precision. Other usernames return `404`.
+`api.public_json.enabled: false` disables JSON while retaining cards. Card section
+visibility controls SVG, not the JSON aggregates; disable JSON when those aggregates
+should not be public. Neither route performs a GitHub fetch or starts synchronization.
+
+`api.cache_ttl_seconds` bounds the in-process SVG/JSON cache lifetime; zero disables reuse.
+Committed SQLite writes, including CLI collectors and other web workers, invalidate the
+cache on the next request. Configuration changes require a service restart. Responses
+include ETags and support `If-None-Match`; HTTP caches must revalidate. Data is marked
+stale after twice the selected provider's configured collection interval.
+
+`/health` checks the process. `/ready` verifies the actual database schema and returns
+`503` until storage is accessible and migrated. It reports sanitized collection metadata,
+not token validity or live GitHub availability. Run `alembic upgrade head` explicitly;
+the web service never creates tables or applies migrations automatically. Use the local
+`python -m scripts.sync_once` CLI for administration; there is no public sync endpoint.
+
+## Limited OTLP JSON ingestion
+
+Select `DATA_PROVIDER=opentelemetry`, set a high-entropy `OTEL_INGEST_TOKEN`, and set
+`data_source.opentelemetry.enabled: true`. The receiver always requires
+`Authorization: Bearer <token>` and HTTPS should be provided by your deployment.
+Send `application/json` to `/metrics/otlp/v1/metrics`. Uncompressed and gzip bodies
+are supported. `max_payload_bytes` defaults to 1 MiB before and after decompression;
+`requests_per_minute` defaults to 60 per process for authenticated requests. Rate-limited
+responses return `429` with `Retry-After`. These limits are not a distributed gateway.
+
+The body must use OTLP `resourceMetrics` / `scopeMetrics` / `metrics` with `sum`, integer
+`aggregationTemporality: 1` (delta), and `dataPoints` with `timeUnixNano` and one of
+`asInt` or `asDouble`. Supported names/units are:
+
+| Metric name | Unit |
+|---|---|
+| `otel.model_requests` | `requests` |
+| `otel.tokens.input` | `tokens` |
+| `otel.tokens.output` | `tokens` |
+| `otel.chat_messages` | `count` |
+| `otel.agent_sessions` | `count` |
+
+Only `model`, `ide`, `client`, `agent`, and `source_scope` string point attributes are
+retained. Optional resource `service.instance.id` identifies a device and must contain
+1-128 letters, digits, dots, underscores, or hyphens. Other attributes and content are
+discarded. Do not place sensitive content in allowlisted labels. Future timestamps are
+bounded by `accepted_clock_skew_seconds`; `retention_days`, when nonzero, rejects older
+events. Invalid/unsupported batches are rejected atomically with `400`; storage failures
+return `503`. Successful requests return `200` and `{}` only after a durable transaction.
+Repeated point identities are upserted, including retries across service restarts.
+
+This is a limited metrics receiver, not a verified VS Code/Copilot integration. Native
+exporters may emit different metric names, attributes, traces, or logs; those formats
+are not silently converted. Cumulative sums, gauges, histograms, and binary protobuf
+are rejected. Collection is forward-only, with no historical GitHub backfill. Credentials
+are per instance; rotate the environment secret and restart to revoke the old token.

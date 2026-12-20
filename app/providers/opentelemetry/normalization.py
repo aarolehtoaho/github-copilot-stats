@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from decimal import Decimal
+from hashlib import sha256
 from typing import Any
 
 from app.domain.observations import MetricObservation
@@ -78,11 +79,12 @@ def normalize_event(event: dict[str, Any], *, observed_at: datetime) -> list[Met
     if not value.is_finite() or value < 0:
         raise ProviderError(ProviderErrorCode.INVALID_PAYLOAD)
 
+    identity = repr((metric_key, timestamp.isoformat(), sorted(dimensions.items())))
     return [
         MetricObservation(
             idempotency_key=(
                 f"{ProviderId.OPENTELEMETRY}:{metric_key}:{timestamp.isoformat()}:"
-                f"{abs(hash((metric_key, timestamp, frozenset(dimensions.items())))) % 10**16}"
+                f"{sha256(identity.encode()).hexdigest()}"
             ),
             provider_id=ProviderId.OPENTELEMETRY,
             metric_key=metric_key,

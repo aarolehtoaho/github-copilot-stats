@@ -4,7 +4,7 @@ A self-hosted GitHub Copilot statistics card for your GitHub profile README.
 
 Copilot Stats is designed around three independent data sources, each with its own authentication, available metrics, and update schedule. Choose one data source rather than combining reports with different meanings.
 
-The current release supports personal billing collection, local storage, and a static demo card. Organization/enterprise collection, OpenTelemetry ingestion, live SVG card routes, and the public statistics API are not yet available. See [Provider compatibility](docs/API_COMPATIBILITY.md) before setup.
+The application supports personal billing and organization/enterprise collection, local storage, live SVG cards, and a public statistics API. An authenticated OTLP/HTTP JSON receiver accepts the documented allowlisted delta metrics; direct VS Code exporter compatibility remains unverified. See [Provider compatibility](docs/API_COMPATIBILITY.md) before setup.
 
 ## Choose a data provider
 
@@ -94,7 +94,7 @@ This personal billing preview uses synthetic demo data, not a real account:
 
 ![Personal billing demo card](docs/demo/personal-billing.svg)
 
-Live SVG card routes are not available in the current release. The following embed URLs apply only to deployments that provide those routes.
+After migrating the database and collecting data, use either live SVG route:
 
 ```markdown
 ![GitHub Copilot Stats](https://YOUR-INSTANCE.example.com/YOUR_GITHUB_USERNAME)
@@ -144,9 +144,9 @@ GITHUB_TOKEN=github_pat_REPLACE_ME
 
 Create a fine-grained personal access token with the minimum documented permission required by the personal billing endpoint, currently `Plan: read`. Set the token's resource owner to your own account where GitHub requires it. Confirm the current endpoint-specific permission requirements in GitHub's documentation before deployment.
 
-The `organisation` option is reserved for managed-account collection and is not available in this release. See [Provider compatibility](docs/API_COMPATIBILITY.md) for eligibility requirements.
+The `organisation` option collects managed-account reports for eligible organizations or enterprises. See [Provider compatibility](docs/API_COMPATIBILITY.md) for eligibility requirements.
 
-The `opentelemetry` option is reserved for telemetry ingestion and is not available in this release. Do not configure an exporter to send events to this instance.
+The `opentelemetry` option provides authenticated OTLP/HTTP JSON ingestion of allowlisted delta metrics. It is not a verified direct VS Code exporter integration. See [Configuration](docs/CONFIGURATION.md) for the accepted format and limitations.
 
 Do not enable multiple providers in one installation. Provider selection is explicit and validated at startup.
 
@@ -180,7 +180,7 @@ Use a persistent volume for the database. Configure HTTPS for public deployments
 
 ### 5. Embed the card
 
-Card embedding requires a deployment with SVG rendering; it is not available in the current release.
+Card embedding reads retained local history. Before collecting data, the card shows an empty state.
 
 Add this to the profile README repository named after your GitHub username:
 
@@ -208,16 +208,19 @@ data_source:
     include_total_usage: false
 ```
 
-Presentation options do not enable card rendering in the current release. See `config/config.example.yml` for the configuration schema and [Configuration](docs/CONFIGURATION.md) for supported collection settings.
+See `config/config.example.yml` for presentation options and [Configuration](docs/CONFIGURATION.md) for collection, history, section visibility, and caching settings.
 
 ## Routes
 
-Card, statistics, and ingestion routes are not available in the current release.
+Public routes serve only the configured username, matched case-insensitively. Rendering does not contact GitHub.
 
 | Route | Description |
 |---|---|
 | `/health` | Health status without secrets |
-| `/ready` | Selected provider and configuration status, without secrets |
+| `/ready` | Selected provider, actual database readiness, and sanitized collection status |
+| `/{username}` or `/{username}.svg` | Capability-driven SVG over retained history |
+| `/api/{username}` | Exact normalized metrics, history, capabilities, and freshness; can be disabled |
+| `POST /metrics/otlp/v1/metrics` | Authenticated allowlisted OTLP JSON delta metrics, only when OTel ingestion is enabled |
 
 The initial product is a single-user self-hosted instance. It is not a public multi-tenant SaaS. The configured username must match the identity validated by the selected provider where the provider supports identity verification.
 
@@ -226,7 +229,7 @@ The initial product is a single-user self-hosted instance. It is not a public mu
 - Keep GitHub tokens in environment variables or secret storage. Never commit `.env` or share credentials in public URLs.
 - The personal billing collector checks the configured account and stores normalized metrics, not raw reports or repository names.
 - The instance is for one configured user. Do not reuse a populated billing database for another account.
-- Only health and configuration status are currently exposed by the web service; public card and statistics routes are unavailable.
+- Public cards expose configured aggregate sections; the JSON route exposes selected normalized aggregates. Disable `api.public_json.enabled` if those aggregates should not be public.
 - Use HTTPS and rotate credentials if exposed.
 - Persist the database volume and back it up if history matters.
 

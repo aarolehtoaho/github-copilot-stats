@@ -13,3 +13,14 @@ curl http://localhost:8000/ready
 ```
 
 The SQLite database is stored in the `copilot_stats_data` named volume. Use HTTPS through a reverse proxy in production.
+
+Initialize storage before checking readiness or requesting a live card:
+
+```bash
+docker compose exec copilot-stats alembic upgrade head
+docker compose exec copilot-stats python -m scripts.sync_once
+```
+
+The collector CLI is for polling providers. OTel deployments receive authenticated
+delta metrics instead. Collection is not an automatic web-startup task. `/health` remains
+available without storage; `/ready` returns `503` for an inaccessible or unmigrated database.
