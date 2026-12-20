@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="206"
+     viewBox="0 0 760 206" role="img" aria-labelledby="card-title card-desc">
+<title id="card-title">demo-user | DEMO DATA - OpenTelemetry Ingestion</title>
+<desc id="card-desc">No retained reporting periods</desc>
+<rect x="0.5" y="0.5" width="759" height="205" rx="18"
+      fill="#101820" stroke="#31404e"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#e6edf3">
+  <rect x="28" y="24" width="30" height="4" rx="2" fill="#3b82f6"/>
+  <text x="732" y="29" text-anchor="end" font-size="10"
+        fill="#96a9bc">NO DATA</text>
+  <text x="28" y="57" font-size="21" font-weight="700">demo-user | DEMO DATA</text>
+  <text x="28" y="80" font-size="12" fill="#96a9bc">
+    OpenTelemetry Ingestion / No retained reporting periods</text>
+
+
+
+
+
+  <text x="28" y="118" font-size="11" fill="#96a9bc">No data collected</text>
+
+  <line x1="28" y1="163" x2="732" y2="163"
+        stroke="#31404e"/>
+  <text x="28" y="184" font-size="10" fill="#96a9bc">Retained provider history / missing data is not zero</text>
+</g></svg>

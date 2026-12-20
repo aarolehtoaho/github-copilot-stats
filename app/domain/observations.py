@@ -31,6 +31,7 @@ DIMENSIONS = frozenset(
         "unit_type",
         "currency",
         "report_type",
+        "source_scope",
         "price_per_unit",
     }
 )

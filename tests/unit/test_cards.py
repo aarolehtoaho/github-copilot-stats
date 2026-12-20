@@ -143,15 +143,38 @@ def test_gross_discount_net_and_report_families_remain_distinct() -> None:
         "Billing amount: gross: 5 source_amount",
         "Billing amount: discount: 2 source_amount",
         "Billing amount: net: 3 source_amount",
-        "Billing Amounts (AI Credit Report)",
-        "Billing Amounts (Premium Request Report)",
-        "Copilot Billing Usage (Total Usage Report)",
-        "AI Credits",
-        "Premium Requests",
+        "AI credit billing",
+        "Premium Requests amount: net: 3 source_amount",
+        "Usage amount: net: 3 source_amount",
+        "AI credits",
+        "Premium requests",
         "Premium requests: gross: 2 requests",
     ):
         assert expected in content
     assert "$" not in content and "USD" not in content and "misleading" not in content
+
+
+def test_gross_is_total_of_two_colored_segments_not_three_added_values():
+    totals = [
+        MetricTotal(f"billing.amount.{kind}", "ignored", Decimal(value), "source_amount")
+        for kind, value in (("gross", 100), ("discount", 70), ("net", 30))
+    ]
+    svg = render_card(stats(totals), capabilities(), username="alice")
+    root = ET.fromstring(svg)
+    segments = [node for node in root.iter() if node.get("data-kind")]
+    assert {node.get("data-kind") for node in segments} == {"net", "discount"}
+    assert sum(float(node.get("width")) for node in segments) == int(root.get("width")) - 56
+    assert {node.get("data-value") for node in segments} == {"70", "30"}
+
+
+def test_unreconciled_or_missing_net_has_no_inferred_segments():
+    totals = [
+        MetricTotal("billing.amount.gross", "ignored", Decimal(100), "source_amount"),
+        MetricTotal("billing.amount.discount", "ignored", Decimal(20), "source_amount"),
+    ]
+    svg = render_card(stats(totals), capabilities(), username="alice")
+    assert not any(node.get("data-kind") for node in ET.fromstring(svg).iter())
+    assert "no derived segments shown" in svg
 
 
 def test_units_are_rendered_separately() -> None:

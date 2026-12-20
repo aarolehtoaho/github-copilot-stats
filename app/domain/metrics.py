@@ -123,4 +123,48 @@ METRIC_REGISTRY = MetricRegistry(
             provider_ids=frozenset({ProviderId.PERSONAL_BILLING}),
         )
     ]
+    + [
+        MetricDefinition(
+            key=key,
+            label=label,
+            description=f"Source-reported per-user {label.lower()}, isolated from billing reports.",
+            unit=unit,
+            provider_ids=frozenset({ProviderId.ORGANISATION}),
+        )
+        for key, label, unit in (
+            ("org.ai_credits.used", "AI credits used", "credits"),
+            ("org.user_initiated_interactions", "User interactions", "count"),
+            ("org.code_generation_activity", "Code generation activities", "count"),
+            ("org.code_acceptance_activity", "Code acceptance activities", "count"),
+            ("org.loc.added", "Lines added", "lines"),
+            ("org.loc.deleted", "Lines deleted", "lines"),
+            ("org.loc.suggested_added", "Lines suggested to add", "lines"),
+            ("org.loc.suggested_deleted", "Lines suggested to delete", "lines"),
+            ("org.pull_requests.created", "Pull requests created", "count"),
+            ("org.pull_requests.merged", "Pull requests merged", "count"),
+            ("org.pull_requests.reviewed", "Pull requests reviewed", "count"),
+            ("org.cli.requests", "CLI requests", "count"),
+            ("org.cli.sessions", "CLI sessions", "count"),
+            ("org.cli.tokens.input", "CLI input tokens", "tokens"),
+            ("org.cli.tokens.output", "CLI output tokens", "tokens"),
+            ("org.vscode_agent.sessions", "VS Code agent sessions", "count"),
+            ("org.vscode_agent.user_messages", "VS Code agent user messages", "count"),
+        )
+    ]
+    + [
+        MetricDefinition(
+            key=key,
+            label=label,
+            description="Telemetry event reported by a connected IDE or agent.",
+            unit=unit,
+            provider_ids=frozenset({ProviderId.OPENTELEMETRY}),
+        )
+        for key, label, unit in (
+            ("otel.model_requests", "Model requests", "requests"),
+            ("otel.tokens.input", "Input tokens", "tokens"),
+            ("otel.tokens.output", "Output tokens", "tokens"),
+            ("otel.chat_messages", "Chat messages", "count"),
+            ("otel.agent_sessions", "Agent sessions", "count"),
+        )
+    ]
 )

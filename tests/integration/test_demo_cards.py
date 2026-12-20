@@ -13,6 +13,8 @@ from scripts.generate_demo_cards import (
     DEMO_TOKEN,
     ROOT,
     collect_case,
+    collect_organisation_case,
+    generate_organisation_demo,
     generate_personal_demo,
 )
 
@@ -29,14 +31,14 @@ def demos(tmp_path_factory):
 def test_demo_personal_billing(demos):
     cases, output, artifacts = demos
     values = {(row.metric_key, row.unit): row.value for row in cases["normal"].stats.totals}
-    assert values["billing.ai_credits.gross_quantity", "credits"] == Decimal(150)
-    assert values["billing.ai_credits.discount_quantity", "credits"] == Decimal(140)
-    assert values["billing.ai_credits.net_quantity", "credits"] == Decimal(10)
-    assert values["billing.amount.gross", "source_amount"] == Decimal(3)
-    assert values["billing.amount.net", "source_amount"] == Decimal(0)
-    assert values["billing.premium_requests.quantity", "requests"] == Decimal(5)
-    assert values["tokens.input", "tokens"] == Decimal(5000)
-    assert values["tokens.output", "tokens"] == Decimal(2000)
+    assert values["billing.ai_credits.gross_quantity", "credits"] == Decimal(600)
+    assert values["billing.ai_credits.discount_quantity", "credits"] == Decimal(420)
+    assert values["billing.ai_credits.net_quantity", "credits"] == Decimal(180)
+    assert values["billing.amount.gross", "source_amount"] == Decimal(12)
+    assert values["billing.amount.net", "source_amount"] == Decimal(6)
+    assert values["billing.premium_requests.quantity", "requests"] == Decimal(30)
+    assert values["tokens.input", "tokens"] == Decimal(29100)
+    assert values["tokens.output", "tokens"] == Decimal(12100)
     assert not cases["normal"].partial
     assert (output / "personal-billing.svg").is_file()
     assert (artifacts / "index.html").is_file()
@@ -47,12 +49,67 @@ def test_fixture_decimal_precision_survives_transport_storage_and_aggregation():
         (ROOT / "tests/fixtures/personal_billing.json").read_text(encoding="utf-8"),
         parse_float=Decimal,
     )
-    fixture["reports"]["ai_credit"]["usageItems"][0]["grossAmount"] = Decimal(
-        "12345678901234567890.12345678901234567890"
-    )
+    fixture["history"][0]["grossAmount"] = Decimal("12345678901234567890.12345678901234567890")
     stats, _, _ = asyncio.run(collect_case(fixture, "normal"))
     total = next(row.value for row in stats.totals if row.metric_key == "billing.amount.gross")
-    assert total == Decimal("12345678901234567891.12345678901234567890")
+    assert total == Decimal("12345678901234567900.12345678901234567890")
+
+
+def test_demo_organisation(tmp_path):
+    cases = generate_organisation_demo(tmp_path / "demo", tmp_path / "artifacts", cases=("normal",))
+    stats = cases[0].stats
+    values = {row.metric_key: row.value for row in stats.totals}
+    assert values["org.user_initiated_interactions"] == 70
+    assert values["org.cli.tokens.input"] == 41200
+    assert values["org.cli.tokens.output"] == 15300
+    assert (tmp_path / "demo/organisation.svg").is_file()
+    assert (
+        len(
+            next(
+                series.points
+                for series in stats.series
+                if series.metric_key == "org.cli.tokens.input"
+            )
+        )
+        == 7
+    )
+    for path in cases[0].svg_paths:
+        svg = path.read_text()
+        assert "other-user" not in svg and "private_content" not in svg
+        assert "synthetic-only" not in svg
+        assert "Token history / daily" in svg
+
+
+def test_enterprise_demo_exercises_separate_scope_interface():
+    fixture = json.loads((ROOT / "tests/fixtures/organisation.json").read_text())
+    fixture.update(scope="enterprise", target="demo-enterprise")
+    stats, capabilities, partial = asyncio.run(collect_organisation_case(fixture, "normal"))
+    assert not partial
+    assert capabilities.provider_id.value == "organisation"
+    assert (
+        next(
+            total.value
+            for total in stats.totals
+            if total.metric_key == "org.user_initiated_interactions"
+        )
+        == 70
+    )
+
+
+def test_history_demo_contains_gap_not_zero(demos):
+    cases, _, _ = demos
+    series = next(
+        series for series in cases["history"].stats.series if series.metric_key == "tokens.input"
+    )
+    assert len(series.points) == 6
+    assert series.points[2].value is None
+    svg = cases["history"].svg_paths[0].read_text()
+    bars = [
+        node
+        for node in ElementTree.fromstring(svg).iter()
+        if node.get("data-metric") == "tokens.input"
+    ]
+    assert len(bars) == 5
 
 
 @pytest.mark.parametrize("case", CASES)
@@ -103,7 +160,7 @@ def test_xml_sensitive_demo_label_is_escaped(demos):
 def test_manifest_and_gallery_label_every_case_and_variant(demos):
     _, _, artifacts = demos
     manifest = json.loads((artifacts / "manifest.json").read_text(encoding="utf-8"))
-    assert len(manifest) == 11
+    assert len(manifest) == 12
     assert {entry["case"] for entry in manifest} == set(CASES)
     assert {entry["provider"] for entry in manifest} == {"personal_billing"}
     assert len([entry for entry in manifest if entry["case"] == "normal"]) == 6
@@ -148,6 +205,7 @@ def test_generator_does_not_silently_fake_unimplemented_providers(tmp_path, monk
     from scripts.generate_demo_cards import main
 
     monkeypatch.setattr("sys.argv", ["generate_demo_cards.py", "--output-dir", str(tmp_path)])
-    assert main() == 1
-    assert "require organization and OpenTelemetry" in capsys.readouterr().out
-    assert list(tmp_path.iterdir()) == []
+    assert main() == 0
+    assert "require the OpenTelemetry" not in capsys.readouterr().out
+    assert tmp_path.is_dir()
+    assert any(tmp_path.iterdir())

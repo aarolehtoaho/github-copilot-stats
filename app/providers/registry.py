@@ -1,6 +1,6 @@
 from collections.abc import Callable, Mapping
 
-from app.config.schema import PersonalBillingConfig
+from app.config.schema import OpenTelemetryConfig, OrganisationConfig, PersonalBillingConfig
 from app.providers.base import Provider, ProviderError, ProviderErrorCode
 from app.settings import AppSettings, ProviderId
 
@@ -29,10 +29,24 @@ class ProviderRegistry:
         return provider
 
 
-def create_provider_registry(config: PersonalBillingConfig | None = None) -> ProviderRegistry:
+def create_provider_registry(
+    config: PersonalBillingConfig | None = None,
+    organisation_config: OrganisationConfig | None = None,
+    opentelemetry_config: OpenTelemetryConfig | None = None,
+) -> ProviderRegistry:
     # Adapter imports stay lazy so inactive providers have no setup or network side effects.
+    from app.providers.opentelemetry.provider import OpenTelemetryProvider
+    from app.providers.organisation.provider import OrganisationProvider
     from app.providers.personal_billing.provider import PersonalBillingProvider
 
     return ProviderRegistry(
-        {ProviderId.PERSONAL_BILLING: lambda settings: PersonalBillingProvider(settings, config)}
+        {
+            ProviderId.PERSONAL_BILLING: lambda settings: PersonalBillingProvider(settings, config),
+            ProviderId.ORGANISATION: lambda settings: OrganisationProvider(
+                settings, organisation_config
+            ),
+            ProviderId.OPENTELEMETRY: lambda settings: OpenTelemetryProvider(
+                settings, opentelemetry_config
+            ),
+        }
     )

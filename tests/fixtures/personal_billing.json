@@ -1,6 +1,14 @@
 {
   "username": "demo-user",
   "collected_at": "2026-12-19T12:00:00+00:00",
+  "history": [
+    {"year":2026,"month":7,"input":2800,"output":1100,"grossQuantity":100,"discountQuantity":70,"netQuantity":30,"grossAmount":2,"discountAmount":1,"netAmount":1},
+    {"year":2026,"month":8,"input":4100,"output":1700,"grossQuantity":100,"discountQuantity":70,"netQuantity":30,"grossAmount":2,"discountAmount":1,"netAmount":1},
+    {"year":2026,"month":9,"input":3500,"output":1400,"grossQuantity":100,"discountQuantity":70,"netQuantity":30,"grossAmount":2,"discountAmount":1,"netAmount":1},
+    {"year":2026,"month":10,"input":6200,"output":2600,"grossQuantity":100,"discountQuantity":70,"netQuantity":30,"grossAmount":2,"discountAmount":1,"netAmount":1},
+    {"year":2026,"month":11,"input":4700,"output":1900,"grossQuantity":100,"discountQuantity":70,"netQuantity":30,"grossAmount":2,"discountAmount":1,"netAmount":1},
+    {"year":2026,"month":12,"input":7800,"output":3400,"grossQuantity":100,"discountQuantity":70,"netQuantity":30,"grossAmount":2,"discountAmount":1,"netAmount":1}
+  ],
   "reports": {
     "ai_credit": {
       "timePeriod": {"year": 2026, "month": 12},

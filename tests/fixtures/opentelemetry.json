@@ -1,0 +1,30 @@
+{
+  "username": "demo-user",
+  "collected_at": "2026-12-19T12:00:00+00:00",
+  "events": [
+    {"event_type": "model.request", "time_unix_nano": "2026-12-12T10:00:00+00:00", "attributes": {"model": "gpt-4", "ide": "vscode"}, "body": {"value": 5}},
+    {"event_type": "token.input", "time_unix_nano": "2026-12-12T10:00:00+00:00", "attributes": {"model": "gpt-4", "ide": "vscode"}, "body": {"value": 1200}},
+    {"event_type": "token.output", "time_unix_nano": "2026-12-12T10:00:00+00:00", "attributes": {"model": "gpt-4", "ide": "vscode"}, "body": {"value": 400}},
+    {"event_type": "chat.message", "time_unix_nano": "2026-12-13T14:30:00+00:00", "attributes": {"model": "gpt-4", "ide": "vscode"}, "body": {"value": 3}},
+    {"event_type": "token.input", "time_unix_nano": "2026-12-13T14:30:00+00:00", "attributes": {"model": "gpt-4", "ide": "vscode"}, "body": {"value": 2800}},
+    {"event_type": "token.output", "time_unix_nano": "2026-12-13T14:30:00+00:00", "attributes": {"model": "gpt-4", "ide": "vscode"}, "body": {"value": 1100}},
+    {"event_type": "agent.session", "time_unix_nano": "2026-12-14T09:15:00+00:00", "attributes": {"model": "o1", "ide": "vscode", "agent": "copilot"}, "body": {"value": 1}},
+    {"event_type": "model.request", "time_unix_nano": "2026-12-14T09:15:00+00:00", "attributes": {"model": "o1", "ide": "vscode", "agent": "copilot"}, "body": {"value": 8}},
+    {"event_type": "token.input", "time_unix_nano": "2026-12-14T09:15:00+00:00", "attributes": {"model": "o1", "ide": "vscode", "agent": "copilot"}, "body": {"value": 4200}},
+    {"event_type": "token.output", "time_unix_nano": "2026-12-14T09:15:00+00:00", "attributes": {"model": "o1", "ide": "vscode", "agent": "copilot"}, "body": {"value": 1600}},
+    {"event_type": "chat.message", "time_unix_nano": "2026-12-15T16:45:00+00:00", "attributes": {"model": "gpt-4o", "ide": "vscode"}, "body": {"value": 2}},
+    {"event_type": "token.input", "time_unix_nano": "2026-12-15T16:45:00+00:00", "attributes": {"model": "gpt-4o", "ide": "vscode"}, "body": {"value": 3100}},
+    {"event_type": "token.output", "time_unix_nano": "2026-12-15T16:45:00+00:00", "attributes": {"model": "gpt-4o", "ide": "vscode"}, "body": {"value": 1300}},
+    {"event_type": "model.request", "time_unix_nano": "2026-12-16T11:20:00+00:00", "attributes": {"model": "gpt-4o", "ide": "vscode"}, "body": {"value": 6}},
+    {"event_type": "token.input", "time_unix_nano": "2026-12-16T11:20:00+00:00", "attributes": {"model": "gpt-4o", "ide": "vscode"}, "body": {"value": 3900}},
+    {"event_type": "token.output", "time_unix_nano": "2026-12-16T11:20:00+00:00", "attributes": {"model": "gpt-4o", "ide": "vscode"}, "body": {"value": 1700}},
+    {"event_type": "agent.session", "time_unix_nano": "2026-12-17T13:00:00+00:00", "attributes": {"model": "gpt-4", "ide": "vscode", "agent": "copilot"}, "body": {"value": 1}},
+    {"event_type": "model.request", "time_unix_nano": "2026-12-17T13:00:00+00:00", "attributes": {"model": "gpt-4", "ide": "vscode", "agent": "copilot"}, "body": {"value": 4}},
+    {"event_type": "token.input", "time_unix_nano": "2026-12-17T13:00:00+00:00", "attributes": {"model": "gpt-4", "ide": "vscode", "agent": "copilot"}, "body": {"value": 2500}},
+    {"event_type": "token.output", "time_unix_nano": "2026-12-17T13:00:00+00:00", "attributes": {"model": "gpt-4", "ide": "vscode", "agent": "copilot"}, "body": {"value": 900}},
+    {"event_type": "chat.message", "time_unix_nano": "2026-12-18T10:30:00+00:00", "attributes": {"model": "o1", "ide": "vscode"}, "body": {"value": 1}},
+    {"event_type": "model.request", "time_unix_nano": "2026-12-18T10:30:00+00:00", "attributes": {"model": "o1", "ide": "vscode"}, "body": {"value": 7}},
+    {"event_type": "token.input", "time_unix_nano": "2026-12-18T10:30:00+00:00", "attributes": {"model": "o1", "ide": "vscode"}, "body": {"value": 4600}},
+    {"event_type": "token.output", "time_unix_nano": "2026-12-18T10:30:00+00:00", "attributes": {"model": "o1", "ide": "vscode"}, "body": {"value": 2100}}
+  ]
+}

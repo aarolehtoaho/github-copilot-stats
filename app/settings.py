@@ -5,7 +5,7 @@ from typing import Literal
 
 import yaml
 from pydantic import AliasChoices, Field, SecretStr, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, DotEnvSettingsSource, SettingsConfigDict
 
 
 class ProviderId(StrEnum):
@@ -74,10 +74,13 @@ class AppSettings(BaseSettings):
 
 
 def load_settings() -> AppSettings:
-    config_path = Path(os.getenv("CONFIG_PATH", "config/config.yml"))
+    dotenv = DotEnvSettingsSource(AppSettings)()
+    config_path = Path(
+        os.getenv("CONFIG_PATH", str(dotenv.get("config_path", "config/config.yml")))
+    )
     values: dict[str, object] = {}
 
-    if "DATA_PROVIDER" not in os.environ and config_path.exists():
+    if "DATA_PROVIDER" not in os.environ and "data_provider" not in dotenv and config_path.exists():
         try:
             with config_path.open("r", encoding="utf-8") as handle:
                 raw_config = yaml.safe_load(handle) or {}

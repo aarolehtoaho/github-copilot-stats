@@ -2,13 +2,13 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from app.database.models import ObservationRow
 from app.domain.metrics import METRIC_REGISTRY, Aggregation
 from app.domain.observations import MetricObservation, utc_timestamp
-from app.providers.capabilities import ProviderCapabilities
+from app.providers.capabilities import ProviderCapabilities, TimeGranularity
 from app.settings import ProviderId
 
 
@@ -21,6 +21,21 @@ class MetricTotal:
 
 
 @dataclass(frozen=True)
+class MetricPoint:
+    period_start: datetime
+    period_end: datetime
+    value: Decimal | None
+
+
+@dataclass(frozen=True)
+class MetricSeries:
+    metric_key: str
+    label: str
+    unit: str
+    points: tuple[MetricPoint, ...]
+
+
+@dataclass(frozen=True)
 class AggregatedStats:
     provider_id: ProviderId
     totals: tuple[MetricTotal, ...]
@@ -28,6 +43,7 @@ class AggregatedStats:
     period_end: datetime | None
     first_data_at: datetime | None
     last_updated_at: datetime | None
+    series: tuple[MetricSeries, ...] = ()
 
 
 def _exact_sum(values: Iterable[Decimal]) -> Decimal:
@@ -106,6 +122,8 @@ def aggregate_observations(
     intervals: dict[tuple[str, str, tuple[tuple[str, str], ...]], list[MetricObservation]] = {}
     values: dict[tuple[str, str], list[Decimal]] = {}
     missing: set[tuple[str, str]] = set()
+    point_values: dict[tuple[str, str, datetime, datetime], list[Decimal]] = {}
+    missing_points: set[tuple[str, str, datetime, datetime]] = set()
     for observation in latest.values():
         capabilities.validate_observation(observation)
         definition = METRIC_REGISTRY.get(observation.metric_key, capabilities.provider_id)
@@ -121,12 +139,17 @@ def aggregate_observations(
             continue
         if observation.numeric_value is None:
             missing.add((observation.metric_key, observation.unit))
+            if observation.period_start is not None:
+                missing_points.add((observation.metric_key, observation.unit, lower, upper))
             continue
         retained.append(observation)
         values.setdefault((observation.metric_key, observation.unit), []).append(
             observation.numeric_value
         )
         if observation.period_start is not None:
+            point_values.setdefault(
+                (observation.metric_key, observation.unit, lower, upper), []
+            ).append(observation.numeric_value)
             group = (
                 observation.metric_key,
                 observation.unit,
@@ -143,6 +166,7 @@ def aggregate_observations(
     # A known subtotal is not a full total when another retained contributor is unknown.
     for key in missing:
         values.pop(key, None)
+    metadata_rows = retained
     retained = [row for row in retained if (row.metric_key, row.unit) not in missing]
     totals = tuple(
         MetricTotal(
@@ -150,7 +174,52 @@ def aggregate_observations(
         )
         for (key, unit), items in sorted(values.items())
     )
-    first = min((row.period_start or row.event_timestamp for row in retained), default=None)
-    last = max((row.period_end or row.event_timestamp for row in retained), default=None)
-    updated = max((row.observed_at for row in retained), default=None)
-    return AggregatedStats(capabilities.provider_id, totals, first, last, first, updated)
+    series_groups: dict[tuple[str, str], dict[datetime, MetricPoint]] = {}
+    for key in point_values.keys() | missing_points:
+        metric, unit, lower, upper = key
+        value = None if key in missing_points else _exact_sum(point_values[key])
+        series_groups.setdefault((metric, unit), {})[lower] = MetricPoint(lower, upper, value)
+    series = []
+    for (metric, unit), points in sorted(series_groups.items()):
+        if not any(point.value is not None for point in points.values()):
+            continue
+        first_point, last_point = min(points), max(points)
+        cursor = first_point
+        monthly = TimeGranularity.MONTH in capabilities.time_granularities and all(
+            point.period_start.day == 1
+            and point.period_start.hour == 0
+            and point.period_end
+            == point.period_start.replace(
+                year=(point.period_start.year * 12 + point.period_start.month) // 12,
+                month=(point.period_start.year * 12 + point.period_start.month) % 12 + 1,
+                day=1,
+            )
+            for point in points.values()
+        )
+        daily = TimeGranularity.DAY in capabilities.time_granularities and all(
+            point.period_end == point.period_start + timedelta(days=1) for point in points.values()
+        )
+        while cursor <= last_point:
+            if monthly:
+                next_year, next_month = divmod(cursor.year * 12 + cursor.month, 12)
+                following = cursor.replace(year=next_year, month=next_month + 1)
+            elif daily:
+                following = cursor + timedelta(days=1)
+            else:
+                break
+            points.setdefault(cursor, MetricPoint(cursor, following, None))
+            cursor = following
+        series.append(
+            MetricSeries(
+                metric,
+                METRIC_REGISTRY.get(metric, capabilities.provider_id).label,
+                unit,
+                tuple(points[stamp] for stamp in sorted(points)),
+            )
+        )
+    first = min((row.period_start or row.event_timestamp for row in metadata_rows), default=None)
+    last = max((row.period_end or row.event_timestamp for row in metadata_rows), default=None)
+    updated = max((row.observed_at for row in metadata_rows), default=None)
+    return AggregatedStats(
+        capabilities.provider_id, totals, first, last, first, updated, tuple(series)
+    )

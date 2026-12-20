@@ -2,9 +2,20 @@ import re
 from datetime import timedelta
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.settings import ProviderId
+
+
+def sync_interval(value: str) -> timedelta:
+    match = re.fullmatch(r"([1-9][0-9]*)(m|h|d)", value)
+    if match is None:
+        raise ValueError("sync_interval must use minutes, hours, or days")
+    number, unit = match.groups()
+    seconds = int(number) * {"m": 60, "h": 3600, "d": 86400}[unit]
+    if not 3600 <= seconds <= 365 * 86400:
+        raise ValueError("sync_interval must be between one hour and 365 days")
+    return timedelta(seconds=seconds)
 
 
 class PersonalBillingConfig(BaseModel):
@@ -18,14 +29,7 @@ class PersonalBillingConfig(BaseModel):
 
     @property
     def sync_interval_delta(self) -> timedelta:
-        match = re.fullmatch(r"([1-9][0-9]*)(m|h|d)", self.sync_interval)
-        if match is None:
-            raise ValueError("Billing sync_interval must use minutes, hours, or days")
-        number, unit = match.groups()
-        seconds = int(number) * {"m": 60, "h": 3600, "d": 86400}[unit]
-        if seconds > 365 * 86400:
-            raise ValueError("Billing sync_interval must not exceed 365 days")
-        return timedelta(seconds=seconds)
+        return sync_interval(self.sync_interval)
 
     @model_validator(mode="after")
     def validate_collection_options(self) -> Self:
@@ -46,6 +50,27 @@ class OrganisationConfig(BaseModel):
     enterprise: str | None = None
     sync_interval: str = "24h"
     backfill_days: int = Field(default=365, ge=1, le=365)
+    max_days_per_sync: int = Field(default=31, ge=1, le=365)
+    download_allowed_hosts: tuple[str, ...] = Field(default=(), max_length=32)
+
+    @property
+    def sync_interval_delta(self) -> timedelta:
+        return sync_interval(self.sync_interval)
+
+    @field_validator("download_allowed_hosts")
+    @classmethod
+    def validate_download_hosts(cls, hosts: tuple[str, ...]) -> tuple[str, ...]:
+        normalized = tuple(host.casefold() for host in hosts)
+        if any(re.fullmatch(r"[a-z0-9]+(?:[.-][a-z0-9]+)*", host) is None for host in normalized):
+            raise ValueError("Download hosts must be exact DNS names without wildcards or URLs")
+        return normalized
+
+    @model_validator(mode="after")
+    def validate_collection_options(self) -> Self:
+        _ = self.sync_interval_delta
+        if self.organisation and self.enterprise:
+            raise ValueError("Choose only one organization or enterprise")
+        return self
 
 
 class OpenTelemetryConfig(BaseModel):
@@ -56,6 +81,11 @@ class OpenTelemetryConfig(BaseModel):
     require_authentication: bool = True
     accepted_clock_skew_seconds: int = Field(default=300, ge=0, le=3600)
     retention_days: int = Field(default=0, ge=0)
+    sync_interval: str = "1h"
+
+    @property
+    def sync_interval_delta(self) -> timedelta:
+        return sync_interval(self.sync_interval)
 
 
 class DataSourceConfig(BaseModel):

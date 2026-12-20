@@ -7,7 +7,7 @@ import json
 import sys
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -24,16 +24,21 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app.cards.renderer import render_card  # noqa: E402
-from app.config.schema import PersonalBillingConfig  # noqa: E402
+from app.config.schema import OpenTelemetryConfig, OrganisationConfig, PersonalBillingConfig  # noqa: E402
 from app.database.repository import ObservationRepository  # noqa: E402
 from app.domain.aggregation import AggregatedStats, aggregate_observations  # noqa: E402
 from app.providers.capabilities import ProviderCapabilities  # noqa: E402
+from app.providers.opentelemetry.provider import OpenTelemetryProvider  # noqa: E402
+from app.providers.opentelemetry.sync import OpenTelemetrySynchronizer  # noqa: E402
+from app.providers.organisation.client import OrganisationClient  # noqa: E402
+from app.providers.organisation.provider import OrganisationProvider  # noqa: E402
+from app.providers.organisation.sync import OrganisationSynchronizer  # noqa: E402
 from app.providers.personal_billing.client import BillingClient  # noqa: E402
 from app.providers.personal_billing.provider import PersonalBillingProvider  # noqa: E402
 from app.providers.personal_billing.sync import BillingSynchronizer  # noqa: E402
 from app.settings import AppSettings, ProviderId  # noqa: E402
 
-CASES = ("normal", "empty", "zero-missing", "partial", "escaped", "stale")
+CASES = ("normal", "empty", "zero-missing", "partial", "escaped", "stale", "history")
 DEMO_TOKEN = "synthetic-demo-token"
 
 
@@ -74,6 +79,7 @@ async def collect_case(
     fixture: dict, case: str
 ) -> tuple[AggregatedStats, ProviderCapabilities, bool]:
     reports = deepcopy(fixture["reports"])
+    historical = {}
     now = datetime.fromisoformat(fixture["collected_at"])
     if case == "empty":
         for report in reports.values():
@@ -90,7 +96,30 @@ async def collect_case(
                 item["model"] = 'Auto <Fusion> & "Model"'
     elif case == "stale":
         now -= timedelta(days=8)
-    elif case not in {"normal", "partial"}:
+    elif case in {"normal", "history"}:
+        for frame in fixture["history"]:
+            for kind, base in reports.items():
+                payload = deepcopy(base)
+                payload["timePeriod"] = {"year": frame["year"], "month": frame["month"]}
+                if kind == "ai_credit":
+                    payload["usageItems"] = payload["usageItems"][:1]
+                    payload["usageItems"][0]["tokenInput"] = frame["input"]
+                    payload["usageItems"][0]["tokenOutput"] = frame["output"]
+                    for field in (
+                        "grossQuantity",
+                        "discountQuantity",
+                        "netQuantity",
+                        "grossAmount",
+                        "discountAmount",
+                        "netAmount",
+                    ):
+                        if field in frame:
+                            payload["usageItems"][0][field] = frame[field]
+                historical[kind, frame["year"], frame["month"]] = payload
+        if case == "history":
+            for kind in reports:
+                historical.pop((kind, 2026, 9), None)
+    elif case != "partial":
         raise ValueError("Unknown demo case")
 
     username = fixture["username"]
@@ -104,6 +133,16 @@ async def collect_case(
             if request.url.path == f"/users/{username}/settings/billing/{report_type}/usage":
                 if case == "partial" and report_type == "premium_request":
                     return httpx.Response(404)
+                if historical:
+                    year, month = int(request.url.params["year"]), int(request.url.params["month"])
+                    payload = historical.get(
+                        (report_type, year, month),
+                        {
+                            "timePeriod": {"year": year, "month": month},
+                            "user": username,
+                            "usageItems": [],
+                        },
+                    )
                 period = payload["timePeriod"]
                 if dict(request.url.params) != {
                     "year": str(period["year"]),
@@ -123,7 +162,12 @@ async def collect_case(
         settings.github_token, transport=httpx.MockTransport(respond), max_retries=0
     )
     provider = PersonalBillingProvider(
-        settings, PersonalBillingConfig(backfill_months=1), client=client, clock=lambda: now
+        settings,
+        PersonalBillingConfig(
+            backfill_months=len(fixture["history"]) if case in {"normal", "history"} else 1
+        ),
+        client=client,
+        clock=lambda: now,
     )
     try:
         with TemporaryDirectory(prefix="copilot-demo-") as directory:
@@ -148,13 +192,158 @@ async def collect_case(
         await provider.aclose()
 
 
-def generate_personal_demo(
+async def collect_organisation_case(fixture: dict, case: str):
+    records = deepcopy(fixture["records"])
+    now = datetime.fromisoformat(fixture["collected_at"])
+    if case == "empty":
+        records = []
+    elif case == "zero-missing":
+        for record in records:
+            if record.get("user_login") == fixture["username"]:
+                record["user_initiated_interaction_count"] = 0
+                record["code_acceptance_activity_count"] = None
+                record.get("totals_by_cli", {}).get("token_usage", {}).pop(
+                    "output_tokens_sum", None
+                )
+    elif case == "stale":
+        now -= timedelta(days=8)
+        for record in records:
+            record["day"] = (date.fromisoformat(record["day"]) - timedelta(days=8)).isoformat()
+    scope, target = fixture["scope"], fixture["target"]
+    prefix = "orgs" if scope == "organisation" else "enterprises"
+    start, end = now.date() - timedelta(days=28), now.date() - timedelta(days=1)
+    link = "https://reports.example.test/demo.ndjson?signature=synthetic-only"
+
+    def api(request):
+        assert request.url.path.startswith(f"/{prefix}/{target}/copilot/metrics/reports/users-")
+        if case == "partial":
+            return httpx.Response(403)
+        if "day" in request.url.params:
+            return httpx.Response(
+                200, json={"report_day": request.url.params["day"], "download_links": [link]}
+            )
+        return httpx.Response(
+            200,
+            json={
+                "report_start_day": start.isoformat(),
+                "report_end_day": end.isoformat(),
+                "download_links": [link],
+            },
+        )
+
+    def download(request):
+        assert "authorization" not in request.headers
+        return httpx.Response(
+            200,
+            content=(
+                "\n".join(encode_fixture_json(record) for record in records)
+                + ("\n" if records else "")
+            ).encode(),
+        )
+
+    settings = AppSettings(
+        _env_file=None,
+        data_provider=ProviderId.ORGANISATION,
+        github_username=fixture["username"],
+        github_token=DEMO_TOKEN,
+        github_organisation=target if scope == "organisation" else None,
+        github_enterprise=target if scope == "enterprise" else None,
+    )
+    config = OrganisationConfig(
+        scope=scope,
+        backfill_days=28,
+        max_days_per_sync=1,
+        download_allowed_hosts=("reports.example.test",),
+    )
+    client = OrganisationClient(
+        settings.github_token,
+        download_allowed_hosts=config.download_allowed_hosts,
+        transport=httpx.MockTransport(api),
+        download_transport=httpx.MockTransport(download),
+        max_retries=0,
+    )
+    provider = OrganisationProvider(settings, config, client=client, clock=lambda: now)
+    try:
+        with TemporaryDirectory(prefix="copilot-org-demo-") as directory:
+            url = f"sqlite:///{Path(directory) / 'demo.db'}"
+            migration = Config(str(ROOT / "alembic.ini"))
+            migration.set_main_option("script_location", str(ROOT / "app/database/migrations"))
+            migration.set_main_option("sqlalchemy.url", url)
+            command.upgrade(migration, "head")
+            engine = create_engine(url)
+            try:
+                result = await OrganisationSynchronizer(engine, provider).run(force=True)
+                capabilities = provider.get_capabilities()
+                with Session(engine) as session:
+                    rows = ObservationRepository(
+                        session, ProviderId.ORGANISATION
+                    ).list_observations()
+                    stats = aggregate_observations(rows, capabilities)
+                return stats, capabilities, result.partial
+            finally:
+                engine.dispose()
+    finally:
+        await provider.aclose()
+
+
+async def collect_opentelemetry_case(fixture: dict, case: str = "normal"):
+    events = deepcopy(fixture["events"])
+    now = datetime.fromisoformat(fixture["collected_at"])
+    username = fixture["username"]
+
+    settings = AppSettings(
+        _env_file=None,
+        github_username=username,
+        data_provider=ProviderId.OPENTELEMETRY,
+        otel_ingest_token=DEMO_TOKEN,
+    )
+    provider = OpenTelemetryProvider(
+        settings,
+        OpenTelemetryConfig(),
+        clock=lambda: now,
+    )
+    try:
+        with TemporaryDirectory(prefix="copilot-otel-demo-") as directory:
+            url = f"sqlite:///{Path(directory) / 'demo.db'}"
+            config = Config(str(ROOT / "alembic.ini"))
+            config.set_main_option("script_location", str(ROOT / "app/database/migrations"))
+            config.set_main_option("sqlalchemy.url", url)
+            command.upgrade(config, "head")
+            engine = create_engine(url)
+            try:
+                for event in events:
+                    provider.ingest(event)
+                synchronizer = OpenTelemetrySynchronizer(engine, provider)
+                result = await synchronizer.run(force=True)
+                capabilities = provider.get_capabilities()
+                with Session(engine) as session:
+                    rows = ObservationRepository(
+                        session, ProviderId.OPENTELEMETRY
+                    ).list_observations()
+                    stats = aggregate_observations(rows, capabilities)
+                return stats, capabilities, result.partial if result else False
+            finally:
+                engine.dispose()
+    finally:
+        await provider.aclose()
+
+
+def generate_opentelemetry_demo(
+    output_dir: Path, artifacts_dir: Path, **options
+) -> tuple[DemoCase, ...]:
+    options.setdefault("fixture_path", ROOT / "tests/fixtures/opentelemetry.json")
+    options.setdefault("cases", ("normal",))
+    return _generate_demo(output_dir, artifacts_dir, provider=ProviderId.OPENTELEMETRY, **options)
+
+
+def _generate_demo(
     output_dir: Path,
     artifacts_dir: Path,
     *,
     fixture_path: Path = ROOT / "tests/fixtures/personal_billing.json",
     cases: tuple[str, ...] = CASES,
     baseline_dir: Path | None = None,
+    provider: ProviderId = ProviderId.PERSONAL_BILLING,
 ) -> tuple[DemoCase, ...]:
     import cairosvg
 
@@ -165,7 +354,14 @@ def generate_personal_demo(
     gallery = []
     manifest = []
     for case in cases:
-        stats, capabilities, partial = asyncio.run(collect_case(fixture, case))
+        collector = (
+            collect_case
+            if provider == ProviderId.PERSONAL_BILLING
+            else collect_organisation_case
+            if provider == ProviderId.ORGANISATION
+            else collect_opentelemetry_case
+        )
+        stats, capabilities, partial = asyncio.run(collector(fixture, case))
         variants = (
             [
                 (theme, layout)
@@ -182,10 +378,18 @@ def generate_personal_demo(
                 if case == "escaped"
                 else f"{fixture['username']} | DEMO DATA"
             )
-            svg = render_card(stats, capabilities, username=username, theme=theme, layout=layout)
+            svg = render_card(
+                stats,
+                capabilities,
+                username=username,
+                theme=theme,
+                layout=layout,
+                partial=partial,
+                stale=case == "stale",
+            )
             if DEMO_TOKEN in svg:
                 raise ValueError("Demo rendering exposed a credential")
-            case_dir = artifacts_dir / "personal_billing" / case
+            case_dir = artifacts_dir / provider.value / case
             case_dir.mkdir(parents=True, exist_ok=True)
             svg_path = case_dir / f"{theme}-{layout}.svg"
             png_path = case_dir / f"{theme}-{layout}.png"
@@ -194,12 +398,19 @@ def generate_personal_demo(
             svg_paths.append(svg_path)
             png_paths.append(png_path)
             if case == "normal" and theme == "dark" and layout == "default":
-                (output_dir / "personal-billing.svg").write_text(svg, encoding="utf-8")
+                filename = (
+                    "personal-billing"
+                    if provider == ProviderId.PERSONAL_BILLING
+                    else "organisation"
+                    if provider == ProviderId.ORGANISATION
+                    else "opentelemetry"
+                )
+                (output_dir / f"{filename}.svg").write_text(svg, encoding="utf-8")
                 if baseline_dir is not None:
                     baseline_dir.mkdir(parents=True, exist_ok=True)
-                    (baseline_dir / "personal-billing.svg").write_text(svg, encoding="utf-8")
-                    (baseline_dir / "personal-billing.png").write_bytes(png_path.read_bytes())
-            label = f"personal_billing / {case} / {theme} / {layout}"
+                    (baseline_dir / f"{filename}.svg").write_text(svg, encoding="utf-8")
+                    (baseline_dir / f"{filename}.png").write_bytes(png_path.read_bytes())
+            label = f"{provider.value} / {case} / {theme} / {layout}"
             relative = png_path.relative_to(artifacts_dir).as_posix()
             gallery.append(
                 f"<figure><figcaption>{html.escape(label)} "
@@ -209,7 +420,7 @@ def generate_personal_demo(
             )
             manifest.append(
                 {
-                    "provider": "personal_billing",
+                    "provider": provider.value,
                     "case": case,
                     "theme": theme,
                     "layout": layout,
@@ -229,16 +440,28 @@ def generate_personal_demo(
         "figure{margin:24px 0}figcaption{margin:8px 0}"
         "img{display:block;max-width:100%;margin:8px 0}"
         "</style><h1>Copilot Stats synthetic previews</h1>"
-        "<p>Offline test data. Not live account activity. Organization and telemetry adapters "
-        "are not implemented and are not represented by fake demo cards.</p>"
-        + "".join(gallery)
-        + "</html>"
+        "<p>Offline test data. Not live account activity. Telemetry ingestion is not "
+        "implemented and is not represented by a fake demo card.</p>" + "".join(gallery) + "</html>"
     )
     (artifacts_dir / "index.html").write_text(gallery_html, encoding="utf-8")
     (artifacts_dir / "manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )
     return tuple(results)
+
+
+def generate_personal_demo(
+    output_dir: Path, artifacts_dir: Path, **options
+) -> tuple[DemoCase, ...]:
+    return _generate_demo(output_dir, artifacts_dir, **options)
+
+
+def generate_organisation_demo(
+    output_dir: Path, artifacts_dir: Path, **options
+) -> tuple[DemoCase, ...]:
+    options.setdefault("fixture_path", ROOT / "tests/fixtures/organisation.json")
+    options.setdefault("cases", tuple(case for case in CASES if case != "history"))
+    return _generate_demo(output_dir, artifacts_dir, provider=ProviderId.ORGANISATION, **options)
 
 
 def main() -> int:
@@ -254,24 +477,48 @@ def main() -> int:
         "--update-baselines", action="store_true", help="Explicitly replace test snapshots."
     )
     arguments = parser.parse_args()
-    if arguments.provider != ProviderId.PERSONAL_BILLING:
-        print("Full three-provider demos require organization and OpenTelemetry implementations.")
-        print("Generate the implemented provider with --provider personal_billing.")
-        return 1
-    try:
-        cases = generate_personal_demo(
-            arguments.output_dir,
-            arguments.artifacts_dir,
-            baseline_dir=ROOT / "tests/snapshots/cards" if arguments.update_baselines else None,
-        )
-    except (ImportError, OSError, ValueError):
-        print("Demo generation failed; install .[dev] and verify the synthetic fixture/rasterizer.")
-        return 1
-    print(
-        f"Generated {sum(len(case.svg_paths) for case in cases)} personal billing SVG/PNG previews."
+    providers = (
+        [ProviderId.PERSONAL_BILLING, ProviderId.ORGANISATION, ProviderId.OPENTELEMETRY]
+        if arguments.provider == "all"
+        else [arguments.provider]
     )
-    print(f"Demo: {arguments.output_dir / 'personal-billing.svg'}")
-    print(f"Gallery: {arguments.artifacts_dir / 'index.html'}")
+
+    total_cases = 0
+    last_artifacts_dir = None
+    for provider in providers:
+        if provider == ProviderId.PERSONAL_BILLING:
+            generator = generate_personal_demo
+            artifacts_dir = arguments.artifacts_dir
+        elif provider == ProviderId.ORGANISATION:
+            generator = generate_organisation_demo
+            artifacts_dir = arguments.artifacts_dir / "organisation-gallery"
+        else:
+            generator = generate_opentelemetry_demo
+            artifacts_dir = arguments.artifacts_dir / "opentelemetry-gallery"
+
+        baseline_dir = (
+            ROOT / "tests/snapshots/cards"
+            if arguments.update_baselines and provider == ProviderId.PERSONAL_BILLING
+            else None
+        )
+        try:
+            cases = generator(
+                arguments.output_dir,
+                artifacts_dir,
+                baseline_dir=baseline_dir,
+            )
+        except (ImportError, OSError, ValueError):
+            print(
+                "Demo generation failed; install .[dev] and verify the "
+                "synthetic fixture/rasterizer."
+            )
+            return 1
+        total_cases += sum(len(case.svg_paths) for case in cases)
+        last_artifacts_dir = artifacts_dir
+
+    print(f"Generated {total_cases} SVG/PNG previews.")
+    print(f"Demos: {arguments.output_dir}")
+    print(f"Gallery: {last_artifacts_dir / 'index.html'}")
     return 0
 
 
