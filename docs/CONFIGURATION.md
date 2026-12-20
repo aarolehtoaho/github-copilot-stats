@@ -70,7 +70,7 @@ OpenTelemetry requires authentication and forbids content capture regardless of 
 selection: `content_capture: true` or `require_authentication: false` is rejected during
 configuration validation. The polling worker is not used for event ingestion.
 
- `GITHUB_USERNAME`; collection validates this through `/user` and validates user-bearing billing reports case-insensitively. Existing provider history is retained, but changing the billing username in a populated installation is rejected. Use a separate database or an explicit backed-up reset rather than mixing account history.
+Collection validates `GITHUB_USERNAME` through `/user` and validates user-bearing billing reports case-insensitively. Existing provider history is retained, but changing the billing username in a populated installation is rejected. Use a separate database or an explicit backed-up reset rather than mixing account history.
 
 Gross, discounted, and net amounts and quantities are separate. Premium-request and total-usage metrics have their own keys and must not be added to AI-credit report totals. Amounts use `source_amount`, since the verified report schema does not specify a currency. Missing fields are omitted, including grouped totals with missing contributors; verified zeros remain zero. Successful refreshes replace obsolete fields, while failed reports retain their previous observations.
 
@@ -88,7 +88,7 @@ stats:
       include:
         - dimension: model
           values: [GPT-5]
-    exclude:
+      exclude:
         - dimension: language
           values: [plaintext]
 ```

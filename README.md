@@ -8,6 +8,10 @@ The application supports personal billing and organization/enterprise collection
 
 ## Choose a data provider
 
+Setup guides: [personal billing](docs/providers/PERSONAL_BILLING.md),
+[organization/enterprise](docs/providers/ORGANISATION.md), and
+[limited OpenTelemetry receiver](docs/providers/OPENTELEMETRY.md).
+
 ### 1. Personal Billing API (recommended for personal accounts)
 
 For individual GitHub accounts, including eligible Copilot Pro / Student accounts, use GitHub's personal billing usage endpoints.
@@ -116,8 +120,8 @@ The card is generated from the selected provider's capabilities. Different provi
 2. Clone your fork:
 
    ```bash
-   git clone https://github.com/YOUR_GITHUB_USERNAME/copilot-stats.git
-   cd copilot-stats
+   git clone https://github.com/YOUR_GITHUB_USERNAME/github-copilot-stats.git
+   cd github-copilot-stats
    ```
 
 3. Copy the environment template:

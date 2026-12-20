@@ -32,20 +32,34 @@ def test_ci_triggers_and_read_only_permissions(workflow):
 def test_ci_dependencies_tests_generation_and_upload(workflow):
     steps = workflow["jobs"]["test-and-demo"]["steps"]
     commands = [step["run"] for step in steps if "run" in step]
-    assert commands[:4] == [
-        "sudo apt-get update\nsudo apt-get install -y libcairo2 fontconfig\n",
+    assert commands[:6] == [
+        "sudo apt-get update\nsudo apt-get install -y libcairo2 fontconfig nodejs\n",
         'pip install -e ".[dev]"',
+        "ruff check .\nruff format --check .\n",
+        'pyright --pythonpath "$(command -v python)"',
         "python -m pytest",
         "python scripts/generate_demo_cards.py",
     ]
-    assert commands[4].splitlines() == [f"test -s docs/demo/{name}" for name in DEMO_FILES]
-    assert steps[-1]["uses"] == "actions/upload-artifact@v4"
-    assert steps[-1]["with"] == {
+    assert commands[6].splitlines() == [f"test -s docs/demo/{name}" for name in DEMO_FILES]
+    assert commands[7].splitlines() == [
+        "docker build -t copilot-stats:ci .",
+        "python -m scripts.smoke_deployment --image copilot-stats:ci",
+    ]
+    assert steps[-2]["uses"] == "actions/upload-artifact@v4"
+    assert steps[-2]["with"] == {
         "name": "demo-cards",
         "path": "docs/demo",
         "if-no-files-found": "error",
     }
-    assert all("if" not in step and not step.get("continue-on-error") for step in steps)
+    assert all("if" not in step and not step.get("continue-on-error") for step in steps[:-1])
+    diagnostics = steps[-1]
+    assert diagnostics["if"] == "always()"
+    assert diagnostics["uses"] == "actions/upload-artifact@v4"
+    assert diagnostics["with"]["name"] == "provider-previews"
+    assert diagnostics["with"]["path"].splitlines() == [
+        "agents/artifacts/provider-previews/",
+        "/tmp/pytest-of-runner/**/agents/artifacts/provider-previews/",
+    ]
 
 
 @pytest.mark.parametrize("invalid_file", [None, *DEMO_FILES])
