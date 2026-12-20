@@ -6,8 +6,10 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from app.database.models import ObservationRow
+from app.domain.filters import HistoryFilters
 from app.domain.metrics import METRIC_REGISTRY, Aggregation
 from app.domain.observations import MetricObservation, utc_timestamp
+from app.domain.periods import HistoryPeriod, resolve_history_interval
 from app.providers.capabilities import ProviderCapabilities, TimeGranularity
 from app.settings import ProviderId
 
@@ -44,6 +46,8 @@ class AggregatedStats:
     first_data_at: datetime | None
     last_updated_at: datetime | None
     series: tuple[MetricSeries, ...] = ()
+    first_collected_at: datetime | None = None
+    last_collected_at: datetime | None = None
 
 
 def _exact_sum(values: Iterable[Decimal]) -> Decimal:
@@ -66,18 +70,21 @@ def aggregate_observations(
     *,
     period_start: datetime | None = None,
     period_end: datetime | None = None,
+    filters: HistoryFilters | None = None,
 ) -> AggregatedStats:
     """Aggregate declared additive metrics for exactly one provider.
 
     Latest observed revisions replace an identity (provider, metric, idempotency key)
     before filtering, including revisions with missing numeric values. Conflicting
     revisions with equal observed timestamps are rejected rather than chosen by input
-    order. Only whole intervals contained by the requested [start, end) are retained;
-    monthly reports are not split or prorated. Events use start <= timestamp < end.
-    Distinct identities with overlapping intervals for the same metric, unit and exact
-    dimensions are rejected. Metadata bounds describe retained data, not the request;
-    an event contributes its timestamp to both bounds. Freshness is collection time,
-    not an inferred source-update time. Empty results have no temporal metadata.
+    order. Dimension filters are then applied to current revisions, never to stored
+    observations. Only whole intervals contained by the requested [start, end) are
+    retained; monthly reports are not split or prorated. Events use start <= timestamp
+    < end. Distinct identities with overlapping intervals for the same metric, unit and
+    exact dimensions are rejected. Metadata bounds describe retained data, not the
+    request; an event contributes its timestamp to both bounds. Freshness is collection
+    time, not an inferred source-update time. Empty results have no temporal metadata.
+    Series include event observations on UTC days with gaps for days without values.
     """
     capabilities.validate_metrics()
     start = utc_timestamp(period_start) if period_start is not None else None
@@ -117,6 +124,10 @@ def aggregate_observations(
             conflicts.add(identity)
     if conflicts:
         raise ValueError("Conflicting observation revisions have equal collection timestamps")
+    if filters is not None:
+        latest = {
+            key: observation for key, observation in latest.items() if filters.matches(observation)
+        }
 
     retained: list[MetricObservation] = []
     intervals: dict[tuple[str, str, tuple[tuple[str, str], ...]], list[MetricObservation]] = {}
@@ -124,6 +135,8 @@ def aggregate_observations(
     missing: set[tuple[str, str]] = set()
     point_values: dict[tuple[str, str, datetime, datetime], list[Decimal]] = {}
     missing_points: set[tuple[str, str, datetime, datetime]] = set()
+    event_values: dict[tuple[str, str, datetime, datetime], list[Decimal]] = {}
+    event_missing: set[tuple[str, str, datetime, datetime]] = set()
     for observation in latest.values():
         capabilities.validate_observation(observation)
         definition = METRIC_REGISTRY.get(observation.metric_key, capabilities.provider_id)
@@ -141,6 +154,18 @@ def aggregate_observations(
             missing.add((observation.metric_key, observation.unit))
             if observation.period_start is not None:
                 missing_points.add((observation.metric_key, observation.unit, lower, upper))
+            elif TimeGranularity.EVENT in capabilities.time_granularities:
+                day_start = observation.event_timestamp.replace(
+                    hour=0, minute=0, second=0, microsecond=0
+                )
+                event_missing.add(
+                    (
+                        observation.metric_key,
+                        observation.unit,
+                        day_start,
+                        day_start + timedelta(days=1),
+                    )
+                )
             continue
         retained.append(observation)
         values.setdefault((observation.metric_key, observation.unit), []).append(
@@ -156,6 +181,19 @@ def aggregate_observations(
                 tuple(sorted(observation.dimensions.items())),
             )
             intervals.setdefault(group, []).append(observation)
+        elif TimeGranularity.EVENT in capabilities.time_granularities:
+            day_start = observation.event_timestamp.replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
+            event_values.setdefault(
+                (
+                    observation.metric_key,
+                    observation.unit,
+                    day_start,
+                    day_start + timedelta(days=1),
+                ),
+                [],
+            ).append(observation.numeric_value)
 
     for group in intervals.values():
         ordered = sorted(group, key=lambda observation: observation.period_start)
@@ -166,6 +204,15 @@ def aggregate_observations(
     # A known subtotal is not a full total when another retained contributor is unknown.
     for key in missing:
         values.pop(key, None)
+    period_metrics = {row.metric_key for row in retained if row.period_start is not None}
+    event_metrics = {key[0] for key in event_values.keys() | event_missing}
+    series_groups: dict[tuple[str, str], dict[datetime, MetricPoint]] = {}
+    for key in event_values.keys() | event_missing:
+        metric, unit, lower, upper = key
+        if metric in period_metrics:
+            continue
+        value = None if key in event_missing else _exact_sum(event_values[key])
+        series_groups.setdefault((metric, unit), {})[lower] = MetricPoint(lower, upper, value)
     metadata_rows = retained
     retained = [row for row in retained if (row.metric_key, row.unit) not in missing]
     totals = tuple(
@@ -174,13 +221,14 @@ def aggregate_observations(
         )
         for (key, unit), items in sorted(values.items())
     )
-    series_groups: dict[tuple[str, str], dict[datetime, MetricPoint]] = {}
     for key in point_values.keys() | missing_points:
         metric, unit, lower, upper = key
         value = None if key in missing_points else _exact_sum(point_values[key])
         series_groups.setdefault((metric, unit), {})[lower] = MetricPoint(lower, upper, value)
     series = []
     for (metric, unit), points in sorted(series_groups.items()):
+        if (metric, unit) not in values:
+            continue
         if not any(point.value is not None for point in points.values()):
             continue
         first_point, last_point = min(points), max(points)
@@ -196,7 +244,9 @@ def aggregate_observations(
             )
             for point in points.values()
         )
-        daily = TimeGranularity.DAY in capabilities.time_granularities and all(
+        daily = (
+            TimeGranularity.DAY in capabilities.time_granularities or metric in event_metrics
+        ) and all(
             point.period_end == point.period_start + timedelta(days=1) for point in points.values()
         )
         while cursor <= last_point:
@@ -220,6 +270,34 @@ def aggregate_observations(
     first = min((row.period_start or row.event_timestamp for row in metadata_rows), default=None)
     last = max((row.period_end or row.event_timestamp for row in metadata_rows), default=None)
     updated = max((row.observed_at for row in metadata_rows), default=None)
+    collected = [row.observed_at for row in metadata_rows]
     return AggregatedStats(
-        capabilities.provider_id, totals, first, last, first, updated, tuple(series)
+        capabilities.provider_id,
+        totals,
+        first,
+        last,
+        first,
+        updated,
+        tuple(series),
+        min(collected, default=None),
+        max(collected, default=None),
+    )
+
+
+def aggregate_for_period(
+    observations: Iterable[MetricObservation | ObservationRow],
+    capabilities: ProviderCapabilities,
+    *,
+    period: HistoryPeriod,
+    now: datetime,
+    filters: HistoryFilters | None = None,
+) -> AggregatedStats:
+    """Aggregate a configured history window using its reporting granularity."""
+    start, end = resolve_history_interval(period, now, capabilities.time_granularities)
+    return aggregate_observations(
+        observations,
+        capabilities,
+        period_start=start,
+        period_end=end,
+        filters=filters,
     )

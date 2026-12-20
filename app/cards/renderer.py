@@ -454,6 +454,19 @@ def render_card(
         if stats.first_data_at is not None:
             details.append({"y": y, "text": f"First data: {stats.first_data_at.isoformat()}"})
             y += 22
+        if stats.first_collected_at is not None:
+            details.append(
+                {
+                    "y": y,
+                    "text": f"First collected: {stats.first_collected_at.isoformat()}",
+                }
+            )
+            y += 22
+        if stats.last_collected_at is not None:
+            details.append(
+                {"y": y, "text": f"Last collected: {stats.last_collected_at.isoformat()}"}
+            )
+            y += 22
     coverage = "No retained reporting periods"
     if (totals or chart) and stats.period_start is not None and stats.period_end is not None:
         interval = bool(

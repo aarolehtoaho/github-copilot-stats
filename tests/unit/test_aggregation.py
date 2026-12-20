@@ -5,7 +5,8 @@ from itertools import permutations
 import pytest
 
 from app.database.models import ObservationRow
-from app.domain.aggregation import AggregatedStats, aggregate_observations
+from app.domain.aggregation import AggregatedStats, aggregate_for_period, aggregate_observations
+from app.domain.filters import DimensionFilter, HistoryFilters
 from app.domain.observations import MetricObservation
 from app.providers.capabilities import CollectionMode, ProviderCapabilities, TimeGranularity
 from app.settings import ProviderId
@@ -313,3 +314,166 @@ def test_result_deterministic_across_input_order() -> None:
     expected = aggregate_observations(rows, capabilities())
     for ordering in permutations(rows):
         assert aggregate_observations(ordering, capabilities()) == expected
+
+
+def otel_capabilities(**overrides) -> ProviderCapabilities:
+    return ProviderCapabilities(
+        **{
+            "provider_id": ProviderId.OPENTELEMETRY,
+            "display_name": "OpenTelemetry",
+            "supported_metrics": {"otel.tokens.input", "otel.tokens.output"},
+            "supported_dimensions": {"model"},
+            "time_granularities": {TimeGranularity.EVENT},
+            "historical_backfill": False,
+            "collection_mode": CollectionMode.EVENT_DRIVEN,
+            **overrides,
+        }
+    )
+
+
+def event(
+    metric: str,
+    timestamp: datetime,
+    value: str | Decimal | None,
+    *,
+    model: str = "gpt-4",
+    idempotency: str | None = None,
+) -> MetricObservation:
+    return MetricObservation(
+        **{
+            "provider_id": ProviderId.OPENTELEMETRY,
+            "idempotency_key": idempotency or f"{metric}:{timestamp.isoformat()}:{model}",
+            "metric_key": metric,
+            "numeric_value": Decimal(value) if value is not None else None,
+            "unit": "tokens",
+            "dimensions": {"model": model},
+            "event_timestamp": timestamp,
+            "observed_at": timestamp,
+        }
+    )
+
+
+def test_event_telemetry_becomes_daily_series_with_gaps() -> None:
+    rows = [
+        event("otel.tokens.input", datetime(2026, 12, 12, 10, tzinfo=UTC), "100"),
+        event("otel.tokens.input", datetime(2026, 12, 12, 23, tzinfo=UTC), "50"),
+        event("otel.tokens.input", datetime(2026, 12, 14, 9, tzinfo=UTC), "25"),
+    ]
+    stats = aggregate_observations(rows, otel_capabilities())
+    series = next(item for item in stats.series if item.metric_key == "otel.tokens.input")
+    assert [(point.period_start.date(), point.value) for point in series.points] == [
+        (datetime(2026, 12, 12, tzinfo=UTC).date(), Decimal("150")),
+        (datetime(2026, 12, 13, tzinfo=UTC).date(), None),
+        (datetime(2026, 12, 14, tzinfo=UTC).date(), Decimal("25")),
+    ]
+    assert next(
+        total.value for total in stats.totals if total.metric_key == "otel.tokens.input"
+    ) == Decimal("175")
+    assert all(
+        point.period_start == point.period_end - timedelta(days=1) for point in series.points
+    )
+
+
+def test_event_series_respect_interval_window() -> None:
+    now = datetime(2026, 12, 19, 12, tzinfo=UTC)
+    rows = [
+        event("otel.tokens.input", datetime(2026, 12, 10, 12, tzinfo=UTC), "1000"),
+        event("otel.tokens.input", datetime(2026, 12, 12, 10, tzinfo=UTC), "100"),
+        event("otel.tokens.input", datetime(2026, 12, 12, 23, tzinfo=UTC), "50"),
+        event("otel.tokens.input", datetime(2026, 12, 14, 9, tzinfo=UTC), "25"),
+        event("otel.tokens.input", datetime(2026, 12, 19, 13, tzinfo=UTC), "999"),
+    ]
+    stats = aggregate_for_period(rows, otel_capabilities(), period=7, now=now)
+    series = next(item for item in stats.series if item.metric_key == "otel.tokens.input")
+    by_day = {point.period_start.date(): point.value for point in series.points}
+    assert by_day[datetime(2026, 12, 12).date()] == Decimal("50")
+    assert by_day[datetime(2026, 12, 13).date()] is None
+    assert by_day[datetime(2026, 12, 14).date()] == Decimal("25")
+    assert next(
+        total.value for total in stats.totals if total.metric_key == "otel.tokens.input"
+    ) == Decimal("75")
+
+
+def test_event_series_omitted_when_missing_revision_makes_metric_incomplete() -> None:
+    rows = [
+        event("otel.tokens.input", datetime(2026, 12, 12, 10, tzinfo=UTC), "100"),
+        event(
+            "otel.tokens.input",
+            datetime(2026, 12, 13, 10, tzinfo=UTC),
+            None,
+            idempotency="missing",
+        ),
+        event("otel.tokens.output", datetime(2026, 12, 12, 11, tzinfo=UTC), "7"),
+    ]
+    stats = aggregate_observations(rows, otel_capabilities())
+    assert all(total.metric_key != "otel.tokens.input" for total in stats.totals)
+    assert all(item.metric_key != "otel.tokens.input" for item in stats.series), (
+        "A partial metric must not render a partial chart series"
+    )
+    assert next(
+        total.value for total in stats.totals if total.metric_key == "otel.tokens.output"
+    ) == Decimal("7")
+
+
+def test_filters_apply_before_missing_contributor_logic() -> None:
+    rows = [
+        observation(idempotency_key="a", dimensions={"model": "A"}, numeric_value=2),
+        observation(idempotency_key="b", dimensions={"model": "B"}, numeric_value=3),
+        observation(
+            idempotency_key="b-missing",
+            dimensions={"model": "B"},
+            numeric_value=None,
+            observed_at=COLLECTED + timedelta(days=1),
+        ),
+    ]
+    assert aggregate_observations(rows, capabilities()).totals == ()
+    filters = HistoryFilters(exclude=(DimensionFilter(dimension="model", values=("B",)),))
+    stats = aggregate_observations(rows, capabilities(), filters=filters)
+    assert [(total.metric_key, total.value) for total in stats.totals] == [
+        ("tokens.input", Decimal("2"))
+    ]
+
+
+def test_filters_do_not_change_unfiltered_history() -> None:
+    rows = [
+        observation(dimensions={"model": "A"}),
+        observation(
+            idempotency_key="feb",
+            period_start=FEB,
+            period_end=MAR,
+            dimensions={"model": "B"},
+            numeric_value=3,
+        ),
+    ]
+    unfiltered = aggregate_observations(rows, capabilities())
+    filtered = aggregate_observations(
+        rows,
+        capabilities(),
+        filters=HistoryFilters(include=(DimensionFilter(dimension="model", values=("A",)),)),
+    )
+    assert unfiltered.totals[0].value == Decimal("5")
+    assert filtered.totals[0].value == Decimal("2")
+
+
+def test_aggregate_for_period_uses_whole_months() -> None:
+    rows = [
+        observation(dimensions={"model": "A"}),
+        observation(
+            idempotency_key="feb",
+            period_start=FEB,
+            period_end=MAR,
+            numeric_value=3,
+        ),
+        observation(
+            idempotency_key="mar",
+            period_start=MAR,
+            period_end=MAR + timedelta(days=28),
+            numeric_value=4,
+        ),
+    ]
+    stats = aggregate_for_period(
+        rows, capabilities(), period=30, now=datetime(2026, 3, 15, tzinfo=UTC)
+    )
+    assert stats.totals[0].value == Decimal("7")
+    series = next(item for item in stats.series if item.metric_key == "tokens.input")
+    assert [point.period_start for point in series.points] == [FEB, MAR]

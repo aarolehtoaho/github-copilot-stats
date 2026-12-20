@@ -160,7 +160,7 @@ def test_xml_sensitive_demo_label_is_escaped(demos):
 def test_manifest_and_gallery_label_every_case_and_variant(demos):
     _, _, artifacts = demos
     manifest = json.loads((artifacts / "manifest.json").read_text(encoding="utf-8"))
-    assert len(manifest) == 12
+    assert len(manifest) == 13
     assert {entry["case"] for entry in manifest} == set(CASES)
     assert {entry["provider"] for entry in manifest} == {"personal_billing"}
     assert len([entry for entry in manifest if entry["case"] == "normal"]) == 6
@@ -169,6 +169,18 @@ def test_manifest_and_gallery_label_every_case_and_variant(demos):
     assert DEMO_TOKEN not in gallery
     assert all((artifacts / entry["svg"]).is_file() for entry in manifest)
     assert all((artifacts / entry["png"]).is_file() for entry in manifest)
+
+
+def test_filtered_demo_case_excludes_premium_requests(demos):
+    cases, _, _ = demos
+    case = cases["filtered"]
+    assert all(
+        not total.metric_key.startswith("billing.premium_requests") for total in case.stats.totals
+    )
+    assert next(
+        total.value for total in case.stats.totals if total.metric_key == "tokens.input"
+    ) == Decimal("29100")
+    assert "Premium requests" not in case.svg_paths[0].read_text(encoding="utf-8")
 
 
 def test_personal_demo_matches_reviewable_svg_and_png_baselines(demos):

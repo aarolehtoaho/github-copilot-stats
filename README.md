@@ -83,6 +83,7 @@ Only one provider is active per installation. The providers share an application
 - Separate AI-credit, premium-request, and optional Copilot total-usage reports.
 - Local monthly history with precise amounts and separate token categories.
 - Configurable report selection, backfill, and collection intervals.
+- Configurable history windows (including all retained data) and dimension filters that do not alter stored observations.
 - Manual collection that can be invoked by your deployment's scheduler.
 - Docker Compose deployment with a persistent local database.
 - Health and readiness endpoints.

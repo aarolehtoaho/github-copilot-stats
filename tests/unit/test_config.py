@@ -12,6 +12,52 @@ def test_complete_example_config_loads() -> None:
     assert config.stats.history.period == 30
 
 
+def test_history_period_and_filters_are_configurable(tmp_path: Path) -> None:
+    path = tmp_path / "config.yml"
+    path.write_text(
+        """
+app:
+  username: octocat
+data_source:
+  provider: personal_billing
+stats:
+  history:
+    period: 90
+    filters:
+      exclude:
+        - dimension: model
+          values: [Auto]
+""",
+        encoding="utf-8",
+    )
+    config = load_public_config(path)
+    assert config.stats.history.period == 90
+    assert config.stats.history.filters.active
+    assert config.stats.history.filters.include == ()
+    assert config.stats.history.filters.exclude[0].dimension == "model"
+
+
+def test_history_filter_dimensions_are_validated(tmp_path: Path) -> None:
+    path = tmp_path / "config.yml"
+    path.write_text(
+        """
+app:
+  username: octocat
+data_source:
+  provider: personal_billing
+stats:
+  history:
+    filters:
+      include:
+        - dimension: not_a_dimension
+          values: [anything]
+""",
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigurationError, match="invalid"):
+        load_public_config(path)
+
+
 def test_unknown_config_key_is_rejected(tmp_path: Path) -> None:
     path = tmp_path / "config.yml"
     path.write_text(

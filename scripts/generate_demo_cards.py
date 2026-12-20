@@ -27,6 +27,7 @@ from app.cards.renderer import render_card  # noqa: E402
 from app.config.schema import OpenTelemetryConfig, OrganisationConfig, PersonalBillingConfig  # noqa: E402
 from app.database.repository import ObservationRepository  # noqa: E402
 from app.domain.aggregation import AggregatedStats, aggregate_observations  # noqa: E402
+from app.domain.filters import HistoryFilters  # noqa: E402
 from app.providers.capabilities import ProviderCapabilities  # noqa: E402
 from app.providers.opentelemetry.provider import OpenTelemetryProvider  # noqa: E402
 from app.providers.opentelemetry.sync import OpenTelemetrySynchronizer  # noqa: E402
@@ -38,7 +39,7 @@ from app.providers.personal_billing.provider import PersonalBillingProvider  # n
 from app.providers.personal_billing.sync import BillingSynchronizer  # noqa: E402
 from app.settings import AppSettings, ProviderId  # noqa: E402
 
-CASES = ("normal", "empty", "zero-missing", "partial", "escaped", "stale", "history")
+CASES = ("normal", "empty", "zero-missing", "partial", "escaped", "stale", "history", "filtered")
 DEMO_TOKEN = "synthetic-demo-token"
 
 
@@ -76,10 +77,11 @@ class DemoCase:
 
 
 async def collect_case(
-    fixture: dict, case: str
+    fixture: dict, case: str, *, database_url: str | None = None
 ) -> tuple[AggregatedStats, ProviderCapabilities, bool]:
     reports = deepcopy(fixture["reports"])
     historical = {}
+    filters = None
     now = datetime.fromisoformat(fixture["collected_at"])
     if case == "empty":
         for report in reports.values():
@@ -96,7 +98,7 @@ async def collect_case(
                 item["model"] = 'Auto <Fusion> & "Model"'
     elif case == "stale":
         now -= timedelta(days=8)
-    elif case in {"normal", "history"}:
+    elif case in {"normal", "history", "filtered"}:
         for frame in fixture["history"]:
             for kind, base in reports.items():
                 payload = deepcopy(base)
@@ -121,6 +123,11 @@ async def collect_case(
                 historical.pop((kind, 2026, 9), None)
     elif case != "partial":
         raise ValueError("Unknown demo case")
+
+    if case == "filtered":
+        filters = HistoryFilters.model_validate(
+            {"exclude": [{"dimension": "sku", "values": ["Premium Requests"]}]}
+        )
 
     username = fixture["username"]
 
@@ -164,19 +171,21 @@ async def collect_case(
     provider = PersonalBillingProvider(
         settings,
         PersonalBillingConfig(
-            backfill_months=len(fixture["history"]) if case in {"normal", "history"} else 1
+            backfill_months=len(fixture["history"])
+            if case in {"normal", "history", "filtered"}
+            else 1
         ),
         client=client,
         clock=lambda: now,
     )
     try:
-        with TemporaryDirectory(prefix="copilot-demo-") as directory:
-            url = f"sqlite:///{Path(directory) / 'demo.db'}"
+
+        async def run(database_url: str):
             config = Config(str(ROOT / "alembic.ini"))
             config.set_main_option("script_location", str(ROOT / "app/database/migrations"))
-            config.set_main_option("sqlalchemy.url", url)
+            config.set_main_option("sqlalchemy.url", database_url)
             command.upgrade(config, "head")
-            engine = create_engine(url)
+            engine = create_engine(database_url)
             try:
                 result = await BillingSynchronizer(engine, provider).run(force=True)
                 capabilities = provider.get_capabilities()
@@ -184,10 +193,16 @@ async def collect_case(
                     rows = ObservationRepository(
                         session, ProviderId.PERSONAL_BILLING
                     ).list_observations()
-                    stats = aggregate_observations(rows, capabilities)
+                    stats = aggregate_observations(rows, capabilities, filters=filters)
                 return stats, capabilities, result.partial
             finally:
                 engine.dispose()
+
+        if database_url is None:
+            with TemporaryDirectory(prefix="copilot-demo-") as directory:
+                url = f"sqlite:///{Path(directory) / 'demo.db'}"
+                return await run(url)
+        return await run(database_url)
     finally:
         await provider.aclose()
 

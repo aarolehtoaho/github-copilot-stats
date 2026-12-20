@@ -22,7 +22,7 @@ DEFAULT_CONFIG = {
             "retention_days": 0,
         },
     },
-    "stats": {"history": {"period": 30}},
+    "stats": {"history": {"period": 30, "filters": {"include": [], "exclude": []}}},
     "card": {
         "theme": "dark",
         "layout": "default",

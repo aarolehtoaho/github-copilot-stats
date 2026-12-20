@@ -65,3 +65,22 @@ docker compose exec copilot-stats python -m scripts.sync_once
 The token must identify the configured `GITHUB_USERNAME`; collection validates this through `/user` and validates user-bearing billing reports case-insensitively. Existing provider history is retained, but changing the billing username in a populated installation is rejected. Use a separate database or an explicit backed-up reset rather than mixing account history.
 
 Gross, discounted, and net amounts and quantities are separate. Premium-request and total-usage metrics have their own keys and must not be added to AI-credit report totals. Amounts use `source_amount`, since the verified report schema does not specify a currency. Missing fields are omitted, including grouped totals with missing contributors; verified zeros remain zero. Successful refreshes replace obsolete fields, while failed reports retain their previous observations.
+
+## History selection and filters
+
+`stats.history.period` selects the aggregation window: `7`, `14`, `28`, `30`, `90`, `180`, `365`, or `all`. Selection is aligned to the provider's reporting granularity rather than inventing finer data: monthly sources use complete monthly reports, daily sources include the requested days plus the current day, and event-only OpenTelemetry sources use an exact lookback window. `all` retains everything stored locally within provider history limits. Periods are selection windows; monthly reports are never split, prorated, or converted into daily points.
+
+`stats.history.filters` applies include allowlists and exclude denylists at aggregation time. Supported dimensions include `model`, `sku`, `product`, `language`, `feature`, `ide`, `client`, `tool`, `agent`, `unit_type`, and `report_type`. Filters do not mutate stored observations. A missing dimension fails an include rule and passes an exclude rule. Include and exclude rules combine with AND, and filtering happens on current revisions before totals and chart series are calculated.
+
+```yaml
+stats:
+  history:
+    period: 90
+    filters:
+      include:
+        - dimension: model
+          values: [GPT-5]
+      exclude:
+        - dimension: language
+          values: [plaintext]
+```

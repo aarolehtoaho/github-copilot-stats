@@ -4,6 +4,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.domain.filters import HistoryFilters
 from app.settings import ProviderId
 
 
@@ -101,6 +102,7 @@ class HistoryConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     period: Literal[7, 14, 28, 30, 90, 180, 365, "all"] = 30
+    filters: HistoryFilters = Field(default_factory=HistoryFilters)
 
 
 class StatsConfig(BaseModel):

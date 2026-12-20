@@ -1,5 +1,12 @@
-from app.config.loader import ConfigurationError, load_public_config
-from app.settings import load_settings
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from app.config.loader import ConfigurationError, load_public_config  # noqa: E402
+from app.settings import load_settings  # noqa: E402
 
 
 def main() -> int:

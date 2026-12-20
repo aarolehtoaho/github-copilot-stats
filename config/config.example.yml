@@ -26,6 +26,19 @@ data_source:
 stats:
   history:
     period: 30
+    # Optional aggregation-time filters. Observations are never mutated.
+    # include is an allowlist (a missing dimension fails the rule);
+    # exclude is a denylist (a missing dimension passes the rule).
+    filters:
+      include: []
+      exclude: []
+      # Example: keep only GPT-5 and drop plaintext language rows.
+      # include:
+      #   - dimension: model
+      #     values: [GPT-5]
+      # exclude:
+      #   - dimension: language
+      #     values: [plaintext]
 
 card:
   theme: dark
