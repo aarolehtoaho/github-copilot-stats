@@ -2,12 +2,12 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
-from sqlalchemy import create_engine
 
 from app.api.routes import router
 from app.api.service import StatsService
-from app.config.loader import load_public_config
-from app.config.schema import AppConfig, DataSourceConfig, RootConfig
+from app.api.sync import router as sync_router
+from app.config.loader import load_config
+from app.database.engine import create_database_engine
 from app.providers.opentelemetry.receiver import router as telemetry_router
 from app.providers.organisation.provider import OrganisationProvider
 from app.providers.registry import create_provider_registry
@@ -19,23 +19,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = load_settings()
     app.state.settings = settings
 
-    if settings.config_path.exists():
-        public_config = load_public_config(settings.config_path)
-    else:
-        public_config = RootConfig(
-            app=AppConfig(username=settings.username),
-            data_source=DataSourceConfig(provider=settings.selected_provider),
-        )
+    public_config = load_config(settings)
     public_config.app.username = settings.username
     public_config.data_source.provider = settings.selected_provider
     app.state.public_config = public_config
-    app.state.public_config_loaded = settings.config_path.exists()
+    app.state.public_config_loaded = (
+        settings.public_config_yaml is not None or settings.config_path.exists()
+    )
     provider = create_provider_registry(
         public_config.data_source.personal_billing,
         public_config.data_source.organisation,
         public_config.data_source.opentelemetry,
     ).create(settings)
-    engine = create_engine(settings.database_url, connect_args={"check_same_thread": False})
+    engine = create_database_engine(settings.database_url)
     app.state.provider = provider
     identity = {"username": settings.username.casefold()}
     if isinstance(provider, OrganisationProvider):
@@ -75,6 +71,7 @@ def create_app() -> FastAPI:
 
     application.include_router(router)
     application.include_router(telemetry_router)
+    application.include_router(sync_router)
     return application
 
 

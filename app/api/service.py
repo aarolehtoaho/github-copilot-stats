@@ -77,15 +77,21 @@ class StatsService:
 
     def get(self) -> tuple[StatsResponse, str]:
         with self.lock:
-            if self.connection is None:
+            sqlite = self.engine.dialect.name == "sqlite"
+            if sqlite and self.connection is None:
                 self.connection = self.engine.connect()
             # data_version must be read on the SAME connection on successive requests.
             # It changes on commits by CLI collectors and other web workers as well.
-            revision = self.connection.exec_driver_sql("PRAGMA data_version").scalar_one()
+            revision = (
+                self.connection.exec_driver_sql("PRAGMA data_version").scalar_one()
+                if sqlite and self.connection is not None
+                else None
+            )
             now = self.clock()
             key = (revision, self.config.model_dump_json(), now.date())
             if (
-                self.cached is not None
+                sqlite
+                and self.cached is not None
                 and self.cached_key == key
                 and self.timer() < self.expires_at
             ):

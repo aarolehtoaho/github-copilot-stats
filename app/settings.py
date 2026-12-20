@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import AliasChoices, Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, DotEnvSettingsSource, SettingsConfigDict
 
 
@@ -20,6 +20,7 @@ class AppSettings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
+        hide_input_in_errors=True,
     )
 
     app_env: Literal["development", "test", "production"] = "development"
@@ -39,6 +40,14 @@ class AppSettings(BaseSettings):
     otel_ingest_token: SecretStr | None = None
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     config_path: Path = Path("config/config.yml")
+    public_config_yaml: SecretStr | None = None
+    cron_secret: SecretStr | None = None
+    vercel: bool = False
+
+    @field_validator("public_config_yaml", "cron_secret", mode="before")
+    @classmethod
+    def optional_hosted_values(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
 
     @property
     def selected_provider(self) -> ProviderId:
@@ -54,6 +63,13 @@ class AppSettings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_selected_provider(self) -> "AppSettings":
+        if self.vercel:
+            from app.database.engine import database_url
+
+            if database_url(self.database_url).get_backend_name() != "postgresql":
+                raise ValueError("Vercel requires persistent PostgreSQL, not local SQLite")
+            if not self.cron_secret or len(self.cron_secret.get_secret_value()) < 16:
+                raise ValueError("Vercel requires CRON_SECRET with at least 16 characters")
         if self.data_provider is None:
             raise ValueError(
                 "DATA_PROVIDER or data_source.provider must select exactly one provider"
@@ -92,10 +108,27 @@ def load_settings() -> AppSettings:
     )
     values: dict[str, object] = {}
 
-    if "DATA_PROVIDER" not in os.environ and "data_provider" not in dotenv and config_path.exists():
+    yaml_content = os.getenv("PUBLIC_CONFIG_YAML", dotenv.get("public_config_yaml"))
+    if isinstance(yaml_content, str) and not yaml_content.strip():
+        yaml_content = None
+    if (
+        "DATA_PROVIDER" not in os.environ
+        and "data_provider" not in dotenv
+        and (yaml_content is not None or config_path.exists())
+    ):
         try:
-            with config_path.open("r", encoding="utf-8") as handle:
-                raw_config = yaml.safe_load(handle) or {}
+            raw_config = (
+                yaml.safe_load(
+                    yaml_content
+                    if yaml_content is not None
+                    else config_path.read_text(encoding="utf-8")
+                )
+                or {}
+            )
+            if not isinstance(raw_config, dict) or not isinstance(
+                raw_config.get("data_source"), dict
+            ):
+                raise ValueError("Configuration must contain a data_source mapping")
             yaml_provider = raw_config.get("data_source", {}).get("provider")
             if yaml_provider:
                 values["data_provider"] = yaml_provider

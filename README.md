@@ -89,7 +89,8 @@ Only one provider is active per installation. The providers share an application
 - Configurable report selection, backfill, and collection intervals.
 - Configurable history windows (including all retained data) and dimension filters that do not alter stored observations.
 - Separate polling worker or manual collection invoked by your scheduler.
-- Non-root Docker Compose deployment with automatic migrations and persistent storage.
+- Hosted Vercel deployment with Neon PostgreSQL, secret/configuration dashboard values, and scheduled collection.
+- Optional non-root Docker Compose deployment with automatic migrations and persistent SQLite storage.
 - Health and readiness endpoints.
 
 ## Preview / embed
@@ -166,29 +167,24 @@ Configure report selection, the number of months to backfill, and the collection
 
 ### 4. Deploy
 
-```bash
-docker compose --profile polling up -d --build
-curl http://localhost:8000/ready
-```
+Use **Vercel Hobby + Neon Free** for a hosted API and embeddable HTTPS card without
+running anything on your personal computer. Import your fork into Vercel, set provider
+secrets and the Neon `DATABASE_URL` in its dashboard, and paste YAML into
+`PUBLIC_CONFIG_YAML`. Builds migrate the database; authenticated daily cron collects
+billing/managed reports. Both free tiers have usage limits.
 
-Compose migrates the database before startup; the polling profile runs a separate
-worker for personal billing or organization/enterprise collection. The default six-hour
-attempt interval and historical checkpoints prevent unnecessary polling. For OTel,
-enable the receiver and start without `--profile polling`; ingestion needs no worker.
-See [Configuration](docs/CONFIGURATION.md) for backfill and optional reports.
-
-The backend binds only to loopback. Configure HTTPS through a reverse proxy for public
-deployments. See [Deployment](docs/DEPLOYMENT.md) for credentials, backups, restores,
-existing-volume permissions, and manual collection.
+Follow the [step-by-step hosted deployment guide](docs/DEPLOYMENT.md). It also keeps
+the Docker/SQLite instructions as an alternative. Never commit `.env` or a database URL.
+Native OTel exporter limitations still apply to hosted deployments.
 
 ### 5. Embed the card
 
-Card embedding reads retained local history. Before collecting data, the card shows an empty state.
+Card embedding reads retained database history. Before collecting data, the card shows an empty state.
 
 Add this to the profile README repository named after your GitHub username:
 
 ```markdown
-![GitHub Copilot Stats](https://YOUR-DEPLOYED-DOMAIN/YOUR_GITHUB_USERNAME)
+![GitHub Copilot Stats](https://YOUR-PROJECT.vercel.app/YOUR_GITHUB_USERNAME.svg)
 ```
 
 ## Configuration overview
@@ -224,6 +220,7 @@ Public routes serve only the configured username, matched case-insensitively. Re
 | `/{username}` or `/{username}.svg` | Capability-driven SVG over retained history |
 | `/api/{username}` | Exact normalized metrics, history, capabilities, and freshness; can be disabled |
 | `POST /metrics/otlp/v1/metrics` | Authenticated allowlisted OTLP JSON delta metrics, only when OTel ingestion is enabled |
+| `GET /api/internal/sync` | Administrative scheduled collection; requires `CRON_SECRET`, uses PostgreSQL, never called by card requests |
 
 The initial product is a single-user self-hosted instance. It is not a public multi-tenant SaaS. The configured username must match the identity validated by the selected provider where the provider supports identity verification.
 

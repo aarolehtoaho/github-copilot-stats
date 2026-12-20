@@ -15,7 +15,7 @@ class BillingSynchronizer:
     """Commit successful report snapshots and checkpoints together, never failed reports."""
 
     def __init__(self, engine: Engine, provider: PersonalBillingProvider) -> None:
-        if engine.dialect.name != "sqlite":
+        if engine.dialect.name not in {"sqlite", "postgresql"}:
             raise ProviderError(ProviderErrorCode.CONFIGURATION)
         self.engine = engine
         self.provider = provider

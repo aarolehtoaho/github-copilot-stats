@@ -205,7 +205,7 @@ async def collect_case(
         async def run(database_url: str):
             config = Config(str(ROOT / "alembic.ini"))
             config.set_main_option("script_location", str(ROOT / "app/database/migrations"))
-            config.set_main_option("sqlalchemy.url", database_url)
+            config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
             command.upgrade(config, "head")
             engine = create_engine(database_url)
             try:

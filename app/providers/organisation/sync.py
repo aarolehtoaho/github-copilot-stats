@@ -15,7 +15,7 @@ class OrganisationSynchronizer:
     """Commit successful daily snapshots and checkpoints in one caller-owned transaction."""
 
     def __init__(self, engine: Engine, provider: OrganisationProvider) -> None:
-        if engine.dialect.name != "sqlite":
+        if engine.dialect.name not in {"sqlite", "postgresql"}:
             raise ProviderError(ProviderErrorCode.CONFIGURATION) from None
         self.engine = engine
         self.provider = provider

@@ -12,7 +12,7 @@ class OpenTelemetrySynchronizer:
     """Commit ingested OpenTelemetry events to local storage in one transaction."""
 
     def __init__(self, engine: Engine, provider: OpenTelemetryProvider) -> None:
-        if engine.dialect.name != "sqlite":
+        if engine.dialect.name not in {"sqlite", "postgresql"}:
             raise ProviderError(ProviderErrorCode.CONFIGURATION) from None
         self.engine = engine
         self.provider = provider

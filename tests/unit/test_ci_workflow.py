@@ -20,6 +20,8 @@ def test_ci_triggers_and_read_only_permissions(workflow):
     assert set(workflow["jobs"]) == {"test-and-demo"}
     job = workflow["jobs"]["test-and-demo"]
     assert job["runs-on"] == "ubuntu-latest"
+    assert job["services"]["postgres"]["image"] == "postgres:17-alpine"
+    assert job["services"]["postgres"]["ports"] == ["5432:5432"]
     assert "permissions" not in job
     assert all("permissions" not in step for step in job["steps"])
     checkout, setup = job["steps"][:2]
@@ -45,6 +47,8 @@ def test_ci_dependencies_tests_generation_and_upload(workflow):
         "docker build -t copilot-stats:ci .",
         "python -m scripts.smoke_deployment --image copilot-stats:ci",
     ]
+    test_step = next(step for step in steps if step["name"] == "Run entire test suite")
+    assert test_step["env"]["TEST_POSTGRES_URL"].startswith("postgresql://")
     assert steps[-2]["uses"] == "actions/upload-artifact@v4"
     assert steps[-2]["with"] == {
         "name": "demo-cards",

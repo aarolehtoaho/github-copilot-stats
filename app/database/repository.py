@@ -2,7 +2,8 @@ from collections.abc import Mapping
 from datetime import datetime
 
 from sqlalchemy import and_, or_, select
-from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.database.models import ObservationRow
@@ -11,7 +12,7 @@ from app.settings import ProviderId
 
 
 class ObservationRepository:
-    """SQLite observation storage scoped to one provider; the caller owns the transaction.
+    """Observation storage scoped to one provider; the caller owns the transaction.
 
     Accept domain schemas via model_dump() or their Python-mode mappings, and return
     ORM rows. Metadata is exposed as safe_metadata because SQLAlchemy reserves metadata.
@@ -44,7 +45,12 @@ class ObservationRepository:
             "device_id": data.get("device_id"),
             "metadata_json": data.get("metadata", {}),
         }
-        statement = insert(ObservationRow).values(**values)
+        dialect = self.session.get_bind().dialect.name
+        if dialect not in {"sqlite", "postgresql"}:
+            raise ValueError("Unsupported observation storage dialect")
+        statement = (postgres_insert if dialect == "postgresql" else sqlite_insert)(
+            ObservationRow
+        ).values(**values)
         statement = statement.on_conflict_do_update(
             index_elements=["provider_id", "metric_key", "idempotency_key"],
             set_={

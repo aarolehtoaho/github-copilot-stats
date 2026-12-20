@@ -5,18 +5,18 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.config.loader import ConfigurationError, load_public_config  # noqa: E402
+from app.config.loader import ConfigurationError, load_config  # noqa: E402
 from app.settings import load_settings  # noqa: E402
 
 
 def main() -> int:
     settings = load_settings()
-    if not settings.config_path.exists():
+    if settings.public_config_yaml is None and not settings.config_path.exists():
         print(f"Configuration file not found: {settings.config_path}")
         return 1
 
     try:
-        config = load_public_config(settings.config_path)
+        config = load_config(settings)
     except ConfigurationError as exc:
         print(str(exc))
         return 1

@@ -15,8 +15,8 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.config.loader import ConfigurationError, load_public_config
-from app.config.schema import AppConfig, DataSourceConfig, RootConfig
+from app.config.loader import ConfigurationError, load_config
+from app.config.schema import RootConfig
 from app.database.models import ProviderState
 from app.settings import AppSettings, ProviderId, load_settings
 from scripts.sync_once import sync
@@ -87,14 +87,7 @@ def main() -> int:
         if settings.data_provider == ProviderId.OPENTELEMETRY:
             print("Worker unavailable: OpenTelemetry uses HTTP ingestion", flush=True)
             return 1
-        public = (
-            load_public_config(settings.config_path)
-            if settings.config_path.exists()
-            else RootConfig(
-                app=AppConfig(username=settings.username),
-                data_source=DataSourceConfig(provider=settings.selected_provider),
-            )
-        )
+        public = load_config(settings)
         with worker_lock(settings.database_url):
             asyncio.run(serve(settings, public))
         return 0
