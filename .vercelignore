@@ -1,0 +1,13 @@
+.env*
+.venv/
+.git/
+.kilo/
+.vscode/
+.vercel/
+agents/
+data/
+config/config.yml
+.pytest_cache/
+.ruff_cache/
+**/__pycache__/
+*.egg-info/

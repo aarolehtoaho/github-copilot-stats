@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "python -m scripts.prepare_vercel",
+  "functions": {
+    "app/main.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{tests/**,agents/**,docs/**,data/**,.venv/**,.git/**,.kilo/**,.vscode/**,.vercel/**,.env*,config/config.yml,scripts/fonts/**}"
+    }
+  },
+  "crons": [{"path": "/api/internal/sync", "schedule": "0 0 * * *"}]
+}

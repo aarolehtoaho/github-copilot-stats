@@ -11,6 +11,14 @@ permissions:
 jobs:
   test-and-demo:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: synthetic-test-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -33,6 +41,8 @@ jobs:
       - name: Check all application and script types
         run: pyright --pythonpath "$(command -v python)"
       - name: Run entire test suite
+        env:
+          TEST_POSTGRES_URL: postgresql://postgres:synthetic-test-password@127.0.0.1:5432/postgres
         run: python -m pytest
       - name: Generate demo cards
         run: python scripts/generate_demo_cards.py
