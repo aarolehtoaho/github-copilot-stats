@@ -80,7 +80,27 @@ stats:
       include:
         - dimension: model
           values: [GPT-5]
-      exclude:
+    exclude:
         - dimension: language
           values: [plaintext]
 ```
+
+## Card presentation
+
+The offline card renderer supports `card.theme` values `dark`, `light`, and `midnight`,
+and `card.layout` values `compact`, `default`, and `full`. Live SVG routes are not yet
+available. Compact cards focus on summary tiles and history; default cards add up to
+five model/language entries, while full cards include up to ten entries and exact
+metric and collection metadata. Additional entries are explicitly marked omitted.
+
+`card.title` and `card.footer` optionally replace the visible heading and footer.
+`card.show_updated_at` controls the default collection timestamp footer. A custom
+footer replaces that default. `card.number_format` is `exact` (grouped decimal values)
+or `compact` (abbreviated summary values); accessibility descriptions and chart
+tooltips retain exact values.
+
+`card.sections` controls `models`, `languages`, `billing`, `token_usage`, and
+`agent_activity`. Hidden metrics are also removed from accessibility descriptions.
+These settings never enable unsupported metrics or change stored data. Model and
+language bars compare one provider-specific metric and unit at a time; they are not
+percentages of all usage. Missing or incomplete metrics are omitted, not shown as zero.

@@ -80,6 +80,7 @@ def test_missing_contributor_omits_incomplete_metric_total() -> None:
         observation(idempotency_key="missing", dimensions={"model": "other"}, numeric_value=None),
     ]
     assert aggregate_observations(rows, capabilities()).totals == ()
+    assert aggregate_observations(rows, capabilities()).breakdowns == ()
     outside = observation(
         idempotency_key="outside", numeric_value=None, period_start=FEB, period_end=MAR
     )
@@ -89,6 +90,37 @@ def test_missing_contributor_omits_incomplete_metric_total() -> None:
         .value
         == 2
     )
+
+
+def test_dimension_breakdowns_use_current_filtered_revisions_and_exact_values():
+    rows = [
+        observation(numeric_value=Decimal("1.1234567890123456789")),
+        observation(
+            numeric_value=Decimal("2.1234567890123456789"),
+            observed_at=COLLECTED + timedelta(seconds=1),
+        ),
+        observation(
+            idempotency_key="feb",
+            period_start=FEB,
+            period_end=MAR,
+            numeric_value=Decimal("3.1234567890123456789"),
+        ),
+        observation(idempotency_key="other", dimensions={"model": "other"}, numeric_value=0),
+    ]
+    result = aggregate_observations(rows, capabilities())
+    assert [(item.label, item.value) for item in result.breakdowns] == [
+        ("model", Decimal("5.2469135780246913578")),
+        ("other", Decimal(0)),
+    ]
+    filtered = aggregate_observations(
+        rows,
+        capabilities(),
+        filters=HistoryFilters(
+            exclude=[DimensionFilter(dimension="model", values=["other"])],
+        ),
+    )
+    assert [item.label for item in filtered.breakdowns] == ["model"]
+    assert rows[-1].dimensions == {"model": "other"}
 
 
 def test_empty_has_no_invented_temporal_metadata() -> None:

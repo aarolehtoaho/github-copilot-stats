@@ -41,9 +41,15 @@ stats:
       #     values: [plaintext]
 
 card:
+  # Themes: dark, light, midnight. Layouts: compact, default, full.
   theme: dark
   layout: default
   show_updated_at: true
+  title: null
+  footer: null
+  # Compact abbreviates summary tiles; exact values remain in accessibility text.
+  number_format: exact
+  # Sections require both declared provider capabilities and collected data.
   sections:
     models: true
     token_usage: true

@@ -1,0 +1,234 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="1044"
+     viewBox="0 0 820 1044" role="img" aria-labelledby="card-title card-desc">
+<title id="card-title">demo-user | DEMO DATA - GitHub Organisation / Enterprise Copilot Metrics</title>
+<desc id="card-desc">AI credits used: 20 credits; CLI requests: 78 count; CLI sessions: 19 count; CLI input tokens: 41200 tokens; CLI output tokens: 15300 tokens; Code acceptance activities: 62 count; Code generation activities: 96 count; User interactions: 70 count; VS Code agent sessions: 2 count; VS Code agent user messages: 6 count; 12 Dec 2026 - 18 Dec 2026</desc>
+<rect x="0.5" y="0.5" width="819" height="1043" rx="18"
+      fill="#15132b" stroke="#454064"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f1efff">
+  <rect x="28" y="24" width="30" height="4" rx="2" fill="#3b82f6"/>
+  <text x="792" y="29" text-anchor="end" font-size="10"
+        fill="#b6b0d2">RETAINED HISTORY</text>
+   <text x="28" y="57" font-size="21" font-weight="700">demo-user | DEMO DATA</text>
+  <text x="28" y="80" font-size="12" fill="#b6b0d2">
+    GitHub Organisation / Enterprise Copilot Metrics / 12 Dec 2026 - 18 Dec 2026</text>
+
+  <rect x="28.0" y="104" width="246.66666666666666" height="76" rx="10"
+        fill="#211e3c"/>
+  <text x="42.0" y="128" font-size="11" fill="#b6b0d2">
+    Interactions</text>
+  <text x="42.0" y="158" font-size="23"
+        font-weight="700">70</text>
+
+  <rect x="286.66666666666663" y="104" width="246.66666666666666" height="76" rx="10"
+        fill="#211e3c"/>
+  <text x="300.66666666666663" y="128" font-size="11" fill="#b6b0d2">
+    Code generations</text>
+  <text x="300.66666666666663" y="158" font-size="23"
+        font-weight="700">96</text>
+
+  <rect x="545.3333333333333" y="104" width="246.66666666666666" height="76" rx="10"
+        fill="#211e3c"/>
+  <text x="559.3333333333333" y="128" font-size="11" fill="#b6b0d2">
+    AI credits</text>
+  <text x="559.3333333333333" y="158" font-size="23"
+        font-weight="700">20</text>
+
+
+
+  <text x="28" y="214" font-size="14" font-weight="600">Token history / daily</text>
+
+  <circle cx="33" cy="236" r="4" fill="#3b82f6"/>
+  <text x="44" y="240" font-size="11"
+        fill="#b6b0d2">Input tokens</text>
+
+  <circle cx="183" cy="236" r="4" fill="#059669"/>
+  <text x="194" y="240" font-size="11"
+        fill="#b6b0d2">Output tokens</text>
+
+
+  <line x1="60" y1="410" x2="792" y2="410"
+        stroke="#34304f"/>
+  <text x="50" y="414" text-anchor="end" font-size="10"
+        fill="#b6b0d2">0</text>
+
+  <line x1="60" y1="335.0" x2="792" y2="335.0"
+        stroke="#34304f"/>
+  <text x="50" y="339.0" text-anchor="end" font-size="10"
+        fill="#b6b0d2">5.1K</text>
+
+  <line x1="60" y1="260" x2="792" y2="260"
+        stroke="#34304f"/>
+  <text x="50" y="264" text-anchor="end" font-size="10"
+        fill="#b6b0d2">10.2K</text>
+
+
+  <rect x="90.286" y="348.235" width="20"
+        height="61.765" rx="2" fill="#3b82f6"
+        data-metric="org.cli.tokens.input" data-period="2026-12-12T00:00:00+00:00"
+        data-value="4200"><title>Input tokens, 2026-12-12: 4,200</title></rect>
+
+  <rect x="194.857" y="310.0" width="20"
+        height="100.0" rx="2" fill="#3b82f6"
+        data-metric="org.cli.tokens.input" data-period="2026-12-13T00:00:00+00:00"
+        data-value="6800"><title>Input tokens, 2026-12-13: 6,800</title></rect>
+
+  <rect x="299.429" y="371.765" width="20"
+        height="38.235" rx="2" fill="#3b82f6"
+        data-metric="org.cli.tokens.input" data-period="2026-12-14T00:00:00+00:00"
+        data-value="2600"><title>Input tokens, 2026-12-14: 2,600</title></rect>
+
+  <rect x="404.0" y="286.471" width="20"
+        height="123.529" rx="2" fill="#3b82f6"
+        data-metric="org.cli.tokens.input" data-period="2026-12-15T00:00:00+00:00"
+        data-value="8400"><title>Input tokens, 2026-12-15: 8,400</title></rect>
+
+  <rect x="508.571" y="335.0" width="20"
+        height="75.0" rx="2" fill="#3b82f6"
+        data-metric="org.cli.tokens.input" data-period="2026-12-16T00:00:00+00:00"
+        data-value="5100"><title>Input tokens, 2026-12-16: 5,100</title></rect>
+
+  <rect x="613.143" y="260.0" width="20"
+        height="150.0" rx="2" fill="#3b82f6"
+        data-metric="org.cli.tokens.input" data-period="2026-12-17T00:00:00+00:00"
+        data-value="10200"><title>Input tokens, 2026-12-17: 10,200</title></rect>
+
+  <rect x="717.714" y="352.647" width="20"
+        height="57.353" rx="2" fill="#3b82f6"
+        data-metric="org.cli.tokens.input" data-period="2026-12-18T00:00:00+00:00"
+        data-value="3900"><title>Input tokens, 2026-12-18: 3,900</title></rect>
+
+  <rect x="112.286" y="386.471" width="20"
+        height="23.529" rx="2" fill="#059669"
+        data-metric="org.cli.tokens.output" data-period="2026-12-12T00:00:00+00:00"
+        data-value="1600"><title>Output tokens, 2026-12-12: 1,600</title></rect>
+
+  <rect x="216.857" y="376.176" width="20"
+        height="33.824" rx="2" fill="#059669"
+        data-metric="org.cli.tokens.output" data-period="2026-12-13T00:00:00+00:00"
+        data-value="2300"><title>Output tokens, 2026-12-13: 2,300</title></rect>
+
+  <rect x="321.429" y="396.765" width="20"
+        height="13.235" rx="2" fill="#059669"
+        data-metric="org.cli.tokens.output" data-period="2026-12-14T00:00:00+00:00"
+        data-value="900"><title>Output tokens, 2026-12-14: 900</title></rect>
+
+  <rect x="426.0" y="362.94100000000003" width="20"
+        height="47.059" rx="2" fill="#059669"
+        data-metric="org.cli.tokens.output" data-period="2026-12-15T00:00:00+00:00"
+        data-value="3200"><title>Output tokens, 2026-12-15: 3,200</title></rect>
+
+  <rect x="530.571" y="383.529" width="20"
+        height="26.471" rx="2" fill="#059669"
+        data-metric="org.cli.tokens.output" data-period="2026-12-16T00:00:00+00:00"
+        data-value="1800"><title>Output tokens, 2026-12-16: 1,800</title></rect>
+
+  <rect x="635.143" y="349.706" width="20"
+        height="60.294" rx="2" fill="#059669"
+        data-metric="org.cli.tokens.output" data-period="2026-12-17T00:00:00+00:00"
+        data-value="4100"><title>Output tokens, 2026-12-17: 4,100</title></rect>
+
+  <rect x="739.714" y="389.412" width="20"
+        height="20.588" rx="2" fill="#059669"
+        data-metric="org.cli.tokens.output" data-period="2026-12-18T00:00:00+00:00"
+        data-value="1400"><title>Output tokens, 2026-12-18: 1,400</title></rect>
+
+
+  <text x="112.286" y="429" text-anchor="middle" font-size="10"
+        fill="#b6b0d2">12 Dec</text>
+
+  <text x="321.429" y="429" text-anchor="middle" font-size="10"
+        fill="#b6b0d2">14 Dec</text>
+
+  <text x="530.571" y="429" text-anchor="middle" font-size="10"
+        fill="#b6b0d2">16 Dec</text>
+
+  <text x="739.714" y="429" text-anchor="middle" font-size="10"
+        fill="#b6b0d2">18 Dec</text>
+
+  <text x="60" y="450" font-size="10" fill="#b6b0d2">
+    Missing periods are gaps, not zero usage.</text>
+
+
+  <text x="28" y="484" font-size="11" fill="#b6b0d2">CLI requests</text>
+
+  <rect x="28" y="493" width="764" height="8" rx="4"
+        fill="#34304f"/>
+  <rect x="28" y="493" width="620.75" height="8" rx="4"
+        fill="#3b82f6"/>
+  <text x="792" y="484" text-anchor="end" font-size="11">
+    78 count</text>
+
+
+  <text x="28" y="528" font-size="11" fill="#b6b0d2">Code acceptance activities</text>
+
+  <rect x="28" y="537" width="764" height="8" rx="4"
+        fill="#34304f"/>
+  <rect x="28" y="537" width="493.417" height="8" rx="4"
+        fill="#3b82f6"/>
+  <text x="792" y="528" text-anchor="end" font-size="11">
+    62 count</text>
+
+
+  <text x="28" y="572" font-size="11" fill="#b6b0d2">Code generation activities</text>
+
+  <rect x="28" y="581" width="764" height="8" rx="4"
+        fill="#34304f"/>
+  <rect x="28" y="581" width="764.0" height="8" rx="4"
+        fill="#3b82f6"/>
+  <text x="792" y="572" text-anchor="end" font-size="11">
+    96 count</text>
+
+
+  <text x="28" y="616" font-size="11" fill="#b6b0d2">User interactions</text>
+
+  <rect x="28" y="625" width="764" height="8" rx="4"
+        fill="#34304f"/>
+  <rect x="28" y="625" width="557.083" height="8" rx="4"
+        fill="#3b82f6"/>
+  <text x="792" y="616" text-anchor="end" font-size="11">
+    70 count</text>
+
+
+  <text x="28" y="660" font-size="11" fill="#b6b0d2">VS Code agent sessions</text>
+
+  <rect x="28" y="669" width="764" height="8" rx="4"
+        fill="#34304f"/>
+  <rect x="28" y="669" width="15.917" height="8" rx="4"
+        fill="#3b82f6"/>
+  <text x="792" y="660" text-anchor="end" font-size="11">
+    2 count</text>
+
+
+
+  <text x="28" y="704" font-size="11" fill="#b6b0d2">AI credits used: 20 credits</text>
+
+  <text x="28" y="723" font-size="11" fill="#b6b0d2">CLI requests: 78 count</text>
+
+  <text x="28" y="742" font-size="11" fill="#b6b0d2">CLI sessions: 19 count</text>
+
+  <text x="28" y="761" font-size="11" fill="#b6b0d2">CLI input tokens: 41200 tokens</text>
+
+  <text x="28" y="780" font-size="11" fill="#b6b0d2">CLI output tokens: 15300 tokens</text>
+
+  <text x="28" y="799" font-size="11" fill="#b6b0d2">Code acceptance activities: 62 count</text>
+
+  <text x="28" y="818" font-size="11" fill="#b6b0d2">Code generation activities: 96 count</text>
+
+  <text x="28" y="837" font-size="11" fill="#b6b0d2">User interactions: 70 count</text>
+
+  <text x="28" y="856" font-size="11" fill="#b6b0d2">VS Code agent sessions: 2 count</text>
+
+  <text x="28" y="875" font-size="11" fill="#b6b0d2">VS Code agent user messages: 6 count</text>
+
+  <text x="28" y="894" font-size="11" fill="#b6b0d2">Data period: 2026-12-12T00:00:00+00:00 to 2026-12-19T00:00:00+00:00</text>
+
+  <text x="28" y="916" font-size="11" fill="#b6b0d2">First data: 2026-12-12T00:00:00+00:00</text>
+
+  <text x="28" y="938" font-size="11" fill="#b6b0d2">First collected: 2026-12-19T12:00:00+00:00</text>
+
+  <text x="28" y="960" font-size="11" fill="#b6b0d2">Last collected: 2026-12-19T12:00:00+00:00</text>
+
+  <line x1="28" y1="1001" x2="792" y2="1001"
+        stroke="#454064"/>
+  <text x="28" y="1022" font-size="10" fill="#b6b0d2">Collected: 2026-12-19T12:00:00+00:00</text>
+</g></svg>

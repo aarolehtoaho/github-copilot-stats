@@ -124,9 +124,12 @@ class CardSectionsConfig(BaseModel):
 class CardConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    theme: Literal["light", "dark"] = "dark"
+    theme: Literal["light", "dark", "midnight"] = "dark"
     layout: Literal["compact", "default", "full"] = "default"
     show_updated_at: bool = True
+    title: str | None = Field(default=None, max_length=80)
+    footer: str | None = Field(default=None, max_length=120)
+    number_format: Literal["exact", "compact"] = "exact"
     sections: CardSectionsConfig = Field(default_factory=CardSectionsConfig)
 
 

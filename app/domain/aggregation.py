@@ -38,6 +38,15 @@ class MetricSeries:
 
 
 @dataclass(frozen=True)
+class DimensionTotal:
+    metric_key: str
+    unit: str
+    dimension: str
+    label: str
+    value: Decimal
+
+
+@dataclass(frozen=True)
 class AggregatedStats:
     provider_id: ProviderId
     totals: tuple[MetricTotal, ...]
@@ -48,6 +57,7 @@ class AggregatedStats:
     series: tuple[MetricSeries, ...] = ()
     first_collected_at: datetime | None = None
     last_collected_at: datetime | None = None
+    breakdowns: tuple[DimensionTotal, ...] = ()
 
 
 def _exact_sum(values: Iterable[Decimal]) -> Decimal:
@@ -271,6 +281,15 @@ def aggregate_observations(
     last = max((row.period_end or row.event_timestamp for row in metadata_rows), default=None)
     updated = max((row.observed_at for row in metadata_rows), default=None)
     collected = [row.observed_at for row in metadata_rows]
+    dimension_values = {}
+    for row in retained:
+        for dimension in ("model", "language"):
+            if dimension in row.dimensions:
+                key = (row.metric_key, row.unit, dimension, row.dimensions[dimension])
+                dimension_values.setdefault(key, []).append(row.numeric_value)
+    breakdowns = tuple(
+        DimensionTotal(*key, _exact_sum(items)) for key, items in sorted(dimension_values.items())
+    )
     return AggregatedStats(
         capabilities.provider_id,
         totals,
@@ -281,6 +300,7 @@ def aggregate_observations(
         tuple(series),
         min(collected, default=None),
         max(collected, default=None),
+        breakdowns,
     )
 
 

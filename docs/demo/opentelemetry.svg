@@ -1,14 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="546"
-     viewBox="0 0 760 546" role="img" aria-labelledby="card-title card-desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="810"
+     viewBox="0 0 760 810" role="img" aria-labelledby="card-title card-desc">
 <title id="card-title">demo-user | DEMO DATA - OpenTelemetry Ingestion</title>
-<desc id="card-desc">Agent sessions: 2 count; Chat messages: 6 count; Model requests: 30 requests; Input tokens: 22300 tokens; Output tokens: 9100 tokens; 12 Dec 2026 - 18 Dec 2026</desc>
-<rect x="0.5" y="0.5" width="759" height="545" rx="18"
+<desc id="card-desc">Agent sessions: 2 count; Chat messages: 6 count; Model requests: 30 requests; Input tokens: 22300 tokens; Output tokens: 9100 tokens; model: o1: 15 requests; model: gpt-4: 9 requests; model: gpt-4o: 6 requests; 12 Dec 2026 - 18 Dec 2026</desc>
+<rect x="0.5" y="0.5" width="759" height="809" rx="18"
       fill="#101820" stroke="#31404e"/>
 <g font-family="DejaVu Sans, sans-serif" fill="#e6edf3">
   <rect x="28" y="24" width="30" height="4" rx="2" fill="#3b82f6"/>
   <text x="732" y="29" text-anchor="end" font-size="10"
         fill="#96a9bc">RETAINED HISTORY</text>
-  <text x="28" y="57" font-size="21" font-weight="700">demo-user | DEMO DATA</text>
+   <text x="28" y="57" font-size="21" font-weight="700">demo-user | DEMO DATA</text>
   <text x="28" y="80" font-size="12" fill="#96a9bc">
     OpenTelemetry Ingestion / 12 Dec 2026 - 18 Dec 2026</text>
 
@@ -149,8 +149,61 @@
     Missing periods are gaps, not zero usage.</text>
 
 
+  <text x="28" y="484" font-size="11" fill="#96a9bc">Agent sessions</text>
 
-  <line x1="28" y1="503" x2="732" y2="503"
+  <rect x="28" y="493" width="704" height="8" rx="4"
+        fill="#293847"/>
+  <rect x="28" y="493" width="234.667" height="8" rx="4"
+        fill="#3b82f6"/>
+  <text x="732" y="484" text-anchor="end" font-size="11">
+    2 count</text>
+
+
+  <text x="28" y="528" font-size="11" fill="#96a9bc">Chat messages</text>
+
+  <rect x="28" y="537" width="704" height="8" rx="4"
+        fill="#293847"/>
+  <rect x="28" y="537" width="704.0" height="8" rx="4"
+        fill="#3b82f6"/>
+  <text x="732" y="528" text-anchor="end" font-size="11">
+    6 count</text>
+
+
+  <text x="28" y="572" font-size="11" fill="#96a9bc">Models / Model requests</text>
+
+
+  <text x="28" y="616" font-size="11" fill="#96a9bc">o1</text>
+
+  <rect x="28" y="625" width="704" height="8" rx="4"
+        fill="#293847"/>
+  <rect x="28" y="625" width="704.0" height="8" rx="4"
+        fill="#3b82f6"/>
+  <text x="732" y="616" text-anchor="end" font-size="11">
+    15 requests</text>
+
+
+  <text x="28" y="660" font-size="11" fill="#96a9bc">gpt-4</text>
+
+  <rect x="28" y="669" width="704" height="8" rx="4"
+        fill="#293847"/>
+  <rect x="28" y="669" width="422.4" height="8" rx="4"
+        fill="#3b82f6"/>
+  <text x="732" y="660" text-anchor="end" font-size="11">
+    9 requests</text>
+
+
+  <text x="28" y="704" font-size="11" fill="#96a9bc">gpt-4o</text>
+
+  <rect x="28" y="713" width="704" height="8" rx="4"
+        fill="#293847"/>
+  <rect x="28" y="713" width="281.6" height="8" rx="4"
+        fill="#3b82f6"/>
+  <text x="732" y="704" text-anchor="end" font-size="11">
+    6 requests</text>
+
+
+
+  <line x1="28" y1="767" x2="732" y2="767"
         stroke="#31404e"/>
-  <text x="28" y="524" font-size="10" fill="#96a9bc">Collected: 2026-12-19T12:00:00+00:00</text>
+  <text x="28" y="788" font-size="10" fill="#96a9bc">Collected: 2026-12-19T12:00:00+00:00</text>
 </g></svg>

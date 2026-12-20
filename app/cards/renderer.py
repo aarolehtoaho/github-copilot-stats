@@ -6,6 +6,7 @@ from math import ceil
 
 from jinja2 import Environment, StrictUndefined
 
+from app.config.schema import CardSectionsConfig
 from app.domain.aggregation import AggregatedStats, _exact_sum
 from app.domain.metrics import METRIC_REGISTRY
 from app.providers.capabilities import ProviderCapabilities, TimeGranularity
@@ -28,6 +29,14 @@ _THEMES = {
         "muted": "#64748b",
         "grid": "#dce4ee",
     },
+    "midnight": {
+        "background": "#15132b",
+        "panel": "#211e3c",
+        "border": "#454064",
+        "text": "#f1efff",
+        "muted": "#b6b0d2",
+        "grid": "#34304f",
+    },
 }
 _INPUT, _OUTPUT, _DISCOUNT, _NET = "#3b82f6", "#059669", "#8b5cf6", "#d97706"
 _TEMPLATE = Environment(autoescape=True, undefined=StrictUndefined).from_string("""\
@@ -41,7 +50,7 @@ _TEMPLATE = Environment(autoescape=True, undefined=StrictUndefined).from_string(
   <rect x="28" y="24" width="30" height="4" rx="2" fill="{{ input_color }}"/>
   <text x="{{ width - 28 }}" y="29" text-anchor="end" font-size="10"
         fill="{{ palette.muted }}">{{ status }}</text>
-  <text x="28" y="57" font-size="21" font-weight="700">{{ username }}</text>
+   <text x="28" y="57" font-size="21" font-weight="700">{{ heading }}</text>
   <text x="28" y="80" font-size="12" fill="{{ palette.muted }}">
     {{ provider_name }} / {{ coverage }}</text>
 {% for tile in tiles %}
@@ -104,12 +113,14 @@ _TEMPLATE = Environment(autoescape=True, undefined=StrictUndefined).from_string(
 {% endif %}
 {% for row in comparisons %}
   <text x="28" y="{{ row.y }}" font-size="11" fill="{{ palette.muted }}">{{ row.label }}</text>
+{% if not row.get('heading', false) %}
   <rect x="28" y="{{ row.y + 9 }}" width="{{ plot_width }}" height="8" rx="4"
         fill="{{ palette.grid }}"/>
   <rect x="28" y="{{ row.y + 9 }}" width="{{ row.width }}" height="8" rx="4"
         fill="{{ input_color }}"/>
   <text x="{{ width - 28 }}" y="{{ row.y }}" text-anchor="end" font-size="11">
     {{ row.value }} {{ row.unit }}</text>
+{% endif %}
 {% endfor %}
 {% for line in details %}
   <text x="28" y="{{ line.y }}" font-size="11" fill="{{ palette.muted }}">{{ line.text }}</text>
@@ -175,18 +186,38 @@ def render_card(
     show_updated_at: bool = True,
     partial: bool = False,
     stale: bool = False,
+    sections: CardSectionsConfig | None = None,
+    title: str | None = None,
+    footer: str | None = None,
+    number_format: str = "exact",
 ) -> str:
     capabilities.validate_metrics()
     if stats.provider_id != capabilities.provider_id:
         raise ValueError("Stats belong to another provider")
     if theme not in _THEMES or layout not in {"compact", "default", "full"}:
         raise ValueError("Unknown card theme or layout")
-    width = max({"compact": 540, "default": 760, "full": 820}[layout], len(username) * 21 + 56)
+    if number_format not in {"exact", "compact"}:
+        raise ValueError("Unknown number format")
+    sections = sections or CardSectionsConfig()
+    heading = _xml_text(title if title is not None else username)
+    width = max({"compact": 540, "default": 760, "full": 820}[layout], len(heading) * 21 + 56)
+    display_number = _number if number_format == "exact" else _axis_label
     plot_width = width - 56
     totals = {}
     descriptions = []
     for total in sorted(stats.totals, key=lambda item: (item.metric_key, item.unit)):
         if total.metric_key not in capabilities.supported_metrics:
+            continue
+        if (
+            (not sections.billing and total.metric_key.startswith("billing."))
+            or (not sections.token_usage and "tokens." in total.metric_key)
+            or (
+                not sections.agent_activity
+                and total.metric_key.startswith("otel.")
+                and "tokens." not in total.metric_key
+            )
+            or (not sections.agent_activity and total.metric_key.startswith("org.vscode_agent."))
+        ):
             continue
         definition = METRIC_REGISTRY.get(total.metric_key, stats.provider_id)
         if definition.unit is not None and definition.unit != total.unit:
@@ -227,6 +258,8 @@ def render_card(
     heroes = [total for key in hero_keys for (metric, _), total in totals.items() if metric == key][
         :3
     ]
+    if not heroes:
+        heroes = list(totals.values())[:3]
     tile_width = (plot_width - max(0, len(heroes) - 1) * 12) / max(1, len(heroes))
     hero_labels = {
         "billing.ai_credits.gross_quantity": "Gross credits",
@@ -244,9 +277,9 @@ def render_card(
                 total.metric_key,
                 _xml_text(METRIC_REGISTRY.get(total.metric_key, stats.provider_id).label),
             ),
-            "value": _number(total.value),
+            "value": display_number(total.value),
             "size": max(
-                10, min(23, int((tile_width - 28) / max(1, len(_number(total.value))) / 0.7))
+                10, min(23, int((tile_width - 28) / max(1, len(display_number(total.value))) / 0.7))
             ),
         }
         for index, total in enumerate(heroes)
@@ -326,6 +359,7 @@ def render_card(
         for series in stats.series
         if series.metric_key in {input_key, output_key}
         and series.metric_key in capabilities.supported_metrics
+        and (series.metric_key, series.unit) in totals
         and series.unit == "tokens"
     ]
     if selected_series:
@@ -407,19 +441,24 @@ def render_card(
         }
         y = bottom + 74
     comparisons = []
-    if not otel:
+    if not billing:
         comparison_keys = {
             "org.user_initiated_interactions",
             "org.code_generation_activity",
             "org.code_acceptance_activity",
             "org.cli.requests",
             "org.vscode_agent.sessions",
+            "otel.chat_messages",
+            "otel.agent_sessions",
         }
         comparison_totals = [
             total for (metric, _), total in totals.items() if metric in comparison_keys
         ]
-        maximum = max((total.value for total in comparison_totals), default=Decimal(0))
         for total in comparison_totals:
+            maximum = max(
+                (item.value for item in comparison_totals if item.unit == total.unit),
+                default=Decimal(0),
+            )
             comparisons.append(
                 {
                     "y": y,
@@ -432,6 +471,63 @@ def render_card(
                 }
             )
             y += 44
+    dimension_metrics = {
+        "model": "billing.ai_credits.gross_quantity"
+        if billing
+        else "otel.model_requests"
+        if otel
+        else "org.user_initiated_interactions",
+        "language": "org.code_generation_activity",
+    }
+    for dimension, metric in dimension_metrics.items():
+        if layout == "compact" or not getattr(sections, f"{dimension}s"):
+            continue
+        groups = [
+            item
+            for item in stats.breakdowns
+            if item.dimension == dimension
+            and item.metric_key == metric
+            and dimension in capabilities.supported_dimensions
+            and (item.metric_key, item.unit) in totals
+        ]
+        for unit in sorted({item.unit for item in groups}):
+            items = sorted(
+                (item for item in groups if item.unit == unit),
+                key=lambda item: (-item.value, item.label),
+            )
+            if not items:
+                continue
+            details_label = (
+                f"{dimension.title()}s / {METRIC_REGISTRY.get(metric, stats.provider_id).label}"
+            )
+            comparisons.append({"y": y, "label": details_label, "heading": True})
+            y += 44
+            for item in items[: 5 if layout == "default" else 10]:
+                if not item.value.is_finite() or item.value < 0:
+                    raise ValueError("Breakdown values must be finite and nonnegative")
+                comparisons.append(
+                    {
+                        "y": y,
+                        "label": _xml_text(item.label[:48]),
+                        "value": display_number(item.value),
+                        "unit": _xml_text(unit),
+                        "width": round(plot_width * _ratio(item.value, items[0].value), 3),
+                    }
+                )
+                descriptions.append(f"{dimension}: {item.label}: {_number(item.value)} {unit}")
+                y += 44
+            if len(items) > (5 if layout == "default" else 10):
+                comparisons.append(
+                    {
+                        "y": y,
+                        "label": "Additional entries omitted",
+                        "value": "",
+                        "unit": "",
+                        "width": 0,
+                        "heading": True,
+                    }
+                )
+                y += 44
     details = []
     if not totals and not chart:
         details.append({"y": y, "text": "No data collected"})
@@ -483,9 +579,13 @@ def render_card(
             else f"{stats.period_start:%d %b %Y} - {last_period:%d %b %Y}"
         )
     footer = (
-        f"Collected: {stats.last_updated_at.isoformat()}"
-        if show_updated_at and (totals or chart) and stats.last_updated_at is not None
-        else "Retained provider history / missing data is not zero"
+        _xml_text(footer)
+        if footer is not None
+        else (
+            f"Collected: {stats.last_updated_at.isoformat()}"
+            if show_updated_at and (totals or chart) and stats.last_updated_at is not None
+            else "Retained provider history / missing data is not zero"
+        )
     )
     description = _xml_text(
         "; ".join(
@@ -496,6 +596,7 @@ def render_card(
         width=width,
         height=int(y + 62),
         username=_xml_text(username),
+        heading=heading,
         provider_name=_xml_text(capabilities.display_name),
         palette=_THEMES[theme],
         description=description,

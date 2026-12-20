@@ -380,7 +380,7 @@ def _generate_demo(
         variants = (
             [
                 (theme, layout)
-                for theme in ("dark", "light")
+                for theme in ("dark", "light", "midnight")
                 for layout in ("compact", "default", "full")
             ]
             if case == "normal"
@@ -412,6 +412,11 @@ def _generate_demo(
             cairosvg.svg2png(bytestring=svg.encode("utf-8"), write_to=str(png_path))
             svg_paths.append(svg_path)
             png_paths.append(png_path)
+            snapshot_name = f"{provider.value}-{theme}-{layout}"
+            if case == "normal" and baseline_dir is not None:
+                baseline_dir.mkdir(parents=True, exist_ok=True)
+                (baseline_dir / f"{snapshot_name}.svg").write_text(svg, encoding="utf-8")
+                (baseline_dir / f"{snapshot_name}.png").write_bytes(png_path.read_bytes())
             if case == "normal" and theme == "dark" and layout == "default":
                 filename = (
                     "personal-billing"
@@ -455,8 +460,10 @@ def _generate_demo(
         "figure{margin:24px 0}figcaption{margin:8px 0}"
         "img{display:block;max-width:100%;margin:8px 0}"
         "</style><h1>Copilot Stats synthetic previews</h1>"
-        "<p>Offline test data. Not live account activity. Telemetry ingestion is not "
-        "implemented and is not represented by a fake demo card.</p>" + "".join(gallery) + "</html>"
+        "<p>Offline test data. Not live account activity. Each card uses its real provider "
+        "interface, migrated storage, aggregation and SVG rendering.</p>"
+        + "".join(gallery)
+        + "</html>"
     )
     (artifacts_dir / "index.html").write_text(gallery_html, encoding="utf-8")
     (artifacts_dir / "manifest.json").write_text(
@@ -511,11 +518,7 @@ def main() -> int:
             generator = generate_opentelemetry_demo
             artifacts_dir = arguments.artifacts_dir / "opentelemetry-gallery"
 
-        baseline_dir = (
-            ROOT / "tests/snapshots/cards"
-            if arguments.update_baselines and provider == ProviderId.PERSONAL_BILLING
-            else None
-        )
+        baseline_dir = ROOT / "tests/snapshots/cards" if arguments.update_baselines else None
         try:
             cases = generator(
                 arguments.output_dir,

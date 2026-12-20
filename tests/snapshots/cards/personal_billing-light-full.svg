@@ -1,0 +1,295 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="1411"
+     viewBox="0 0 820 1411" role="img" aria-labelledby="card-title card-desc">
+<title id="card-title">demo-user | DEMO DATA - GitHub Personal Billing</title>
+<desc id="card-desc">AI credits: discount: 420 credits; AI credits: gross: 600 credits; AI credits: net: 180 credits; Billing amount: discount: 6 source_amount; Billing amount: gross: 12 source_amount; Billing amount: net: 6 source_amount; Premium Requests amount: discount: 6 source_amount; Premium Requests amount: gross: 6 source_amount; Premium Requests amount: net: 0 source_amount; Premium requests: discount: 30 requests; Premium requests: net: 0 requests; Premium requests: gross: 30 requests; Tokens: cache read: 4800 tokens; Tokens: cache write: 1200 tokens; Tokens: image input: 600 tokens; Tokens: image output: 300 tokens; Tokens: input: 29100 tokens; Tokens: output: 12100 tokens; model: GPT-5: 600 credits; Jul 2026 - Dec 2026</desc>
+<rect x="0.5" y="0.5" width="819" height="1410" rx="18"
+      fill="#ffffff" stroke="#d0d7de"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#24292f">
+  <rect x="28" y="24" width="30" height="4" rx="2" fill="#3b82f6"/>
+  <text x="792" y="29" text-anchor="end" font-size="10"
+        fill="#64748b">RETAINED HISTORY</text>
+   <text x="28" y="57" font-size="21" font-weight="700">demo-user | DEMO DATA</text>
+  <text x="28" y="80" font-size="12" fill="#64748b">
+    GitHub Personal Billing / Jul 2026 - Dec 2026</text>
+
+  <rect x="28.0" y="104" width="246.66666666666666" height="76" rx="10"
+        fill="#f3f6fb"/>
+  <text x="42.0" y="128" font-size="11" fill="#64748b">
+    Gross credits</text>
+  <text x="42.0" y="158" font-size="23"
+        font-weight="700">600</text>
+
+  <rect x="286.66666666666663" y="104" width="246.66666666666666" height="76" rx="10"
+        fill="#f3f6fb"/>
+  <text x="300.66666666666663" y="128" font-size="11" fill="#64748b">
+    Input tokens</text>
+  <text x="300.66666666666663" y="158" font-size="23"
+        font-weight="700">29,100</text>
+
+  <rect x="545.3333333333333" y="104" width="246.66666666666666" height="76" rx="10"
+        fill="#f3f6fb"/>
+  <text x="559.3333333333333" y="128" font-size="11" fill="#64748b">
+    Output tokens</text>
+  <text x="559.3333333333333" y="158" font-size="23"
+        font-weight="700">12,100</text>
+
+
+  <text x="28" y="214" font-size="13" font-weight="600">AI credits</text>
+  <text x="792" y="214" text-anchor="end" font-size="12"
+        fill="#64748b">Gross 600 credits</text>
+  <rect x="28" y="226" width="764" height="16" rx="5"
+        fill="#dce4ee"/>
+
+  <rect x="28" y="226" width="534.8" height="16" rx="4"
+        fill="#8b5cf6" data-kind="discount" data-value="420">
+    <title>AI credits discount: 420 credits</title></rect>
+  <rect x="562.8" y="226" width="229.2"
+        height="16" rx="4" fill="#d97706" data-kind="net" data-value="180">
+    <title>AI credits net: 180 credits</title></rect>
+
+  <circle cx="33" cy="259" r="4" fill="#8b5cf6"/>
+  <text x="44" y="263" font-size="11" fill="#64748b">
+    Discount 420</text>
+  <circle cx="410.0" cy="259" r="4" fill="#d97706"/>
+  <text x="421.0" y="263" font-size="11"
+        fill="#64748b">Net 180</text>
+
+
+  <text x="28" y="296" font-size="13" font-weight="600">AI credit billing</text>
+  <text x="792" y="296" text-anchor="end" font-size="12"
+        fill="#64748b">Gross 12 reported amount</text>
+  <rect x="28" y="308" width="764" height="16" rx="5"
+        fill="#dce4ee"/>
+
+  <rect x="28" y="308" width="382.0" height="16" rx="4"
+        fill="#8b5cf6" data-kind="discount" data-value="6">
+    <title>AI credit billing discount: 6 reported amount</title></rect>
+  <rect x="410.0" y="308" width="382.0"
+        height="16" rx="4" fill="#d97706" data-kind="net" data-value="6">
+    <title>AI credit billing net: 6 reported amount</title></rect>
+
+  <circle cx="33" cy="341" r="4" fill="#8b5cf6"/>
+  <text x="44" y="345" font-size="11" fill="#64748b">
+    Discount 6</text>
+  <circle cx="410.0" cy="341" r="4" fill="#d97706"/>
+  <text x="421.0" y="345" font-size="11"
+        fill="#64748b">Net 6</text>
+
+
+  <text x="28" y="378" font-size="13" font-weight="600">Premium requests</text>
+  <text x="792" y="378" text-anchor="end" font-size="12"
+        fill="#64748b">Gross 30 requests</text>
+  <rect x="28" y="390" width="764" height="16" rx="5"
+        fill="#dce4ee"/>
+
+  <rect x="28" y="390" width="764.0" height="16" rx="4"
+        fill="#8b5cf6" data-kind="discount" data-value="30">
+    <title>Premium requests discount: 30 requests</title></rect>
+  <rect x="792.0" y="390" width="0.0"
+        height="16" rx="4" fill="#d97706" data-kind="net" data-value="0">
+    <title>Premium requests net: 0 requests</title></rect>
+
+  <circle cx="33" cy="423" r="4" fill="#8b5cf6"/>
+  <text x="44" y="427" font-size="11" fill="#64748b">
+    Discount 30</text>
+  <circle cx="410.0" cy="423" r="4" fill="#d97706"/>
+  <text x="421.0" y="427" font-size="11"
+        fill="#64748b">Net 0</text>
+
+
+  <text x="28" y="460" font-size="13" font-weight="600">Premium request billing</text>
+  <text x="792" y="460" text-anchor="end" font-size="12"
+        fill="#64748b">Gross 6 reported amount</text>
+  <rect x="28" y="472" width="764" height="16" rx="5"
+        fill="#dce4ee"/>
+
+  <rect x="28" y="472" width="764.0" height="16" rx="4"
+        fill="#8b5cf6" data-kind="discount" data-value="6">
+    <title>Premium request billing discount: 6 reported amount</title></rect>
+  <rect x="792.0" y="472" width="0.0"
+        height="16" rx="4" fill="#d97706" data-kind="net" data-value="0">
+    <title>Premium request billing net: 0 reported amount</title></rect>
+
+  <circle cx="33" cy="505" r="4" fill="#8b5cf6"/>
+  <text x="44" y="509" font-size="11" fill="#64748b">
+    Discount 6</text>
+  <circle cx="410.0" cy="505" r="4" fill="#d97706"/>
+  <text x="421.0" y="509" font-size="11"
+        fill="#64748b">Net 0</text>
+
+
+
+  <text x="28" y="542" font-size="14" font-weight="600">Token history / monthly</text>
+
+  <circle cx="33" cy="564" r="4" fill="#3b82f6"/>
+  <text x="44" y="568" font-size="11"
+        fill="#64748b">Input tokens</text>
+
+  <circle cx="183" cy="564" r="4" fill="#059669"/>
+  <text x="194" y="568" font-size="11"
+        fill="#64748b">Output tokens</text>
+
+
+  <line x1="60" y1="738" x2="792" y2="738"
+        stroke="#dce4ee"/>
+  <text x="50" y="742" text-anchor="end" font-size="10"
+        fill="#64748b">0</text>
+
+  <line x1="60" y1="663.0" x2="792" y2="663.0"
+        stroke="#dce4ee"/>
+  <text x="50" y="667.0" text-anchor="end" font-size="10"
+        fill="#64748b">3.9K</text>
+
+  <line x1="60" y1="588" x2="792" y2="588"
+        stroke="#dce4ee"/>
+  <text x="50" y="592" text-anchor="end" font-size="10"
+        fill="#64748b">7.8K</text>
+
+
+  <rect x="99.0" y="684.154" width="20"
+        height="53.846" rx="2" fill="#3b82f6"
+        data-metric="tokens.input" data-period="2026-07-01T00:00:00+00:00"
+        data-value="2800"><title>Input tokens, 2026-07-01: 2,800</title></rect>
+
+  <rect x="221.0" y="659.154" width="20"
+        height="78.846" rx="2" fill="#3b82f6"
+        data-metric="tokens.input" data-period="2026-08-01T00:00:00+00:00"
+        data-value="4100"><title>Input tokens, 2026-08-01: 4,100</title></rect>
+
+  <rect x="343.0" y="670.692" width="20"
+        height="67.308" rx="2" fill="#3b82f6"
+        data-metric="tokens.input" data-period="2026-09-01T00:00:00+00:00"
+        data-value="3500"><title>Input tokens, 2026-09-01: 3,500</title></rect>
+
+  <rect x="465.0" y="618.769" width="20"
+        height="119.231" rx="2" fill="#3b82f6"
+        data-metric="tokens.input" data-period="2026-10-01T00:00:00+00:00"
+        data-value="6200"><title>Input tokens, 2026-10-01: 6,200</title></rect>
+
+  <rect x="587.0" y="647.615" width="20"
+        height="90.385" rx="2" fill="#3b82f6"
+        data-metric="tokens.input" data-period="2026-11-01T00:00:00+00:00"
+        data-value="4700"><title>Input tokens, 2026-11-01: 4,700</title></rect>
+
+  <rect x="709.0" y="588.0" width="20"
+        height="150.0" rx="2" fill="#3b82f6"
+        data-metric="tokens.input" data-period="2026-12-01T00:00:00+00:00"
+        data-value="7800"><title>Input tokens, 2026-12-01: 7,800</title></rect>
+
+  <rect x="121.0" y="716.846" width="20"
+        height="21.154" rx="2" fill="#059669"
+        data-metric="tokens.output" data-period="2026-07-01T00:00:00+00:00"
+        data-value="1100"><title>Output tokens, 2026-07-01: 1,100</title></rect>
+
+  <rect x="243.0" y="705.308" width="20"
+        height="32.692" rx="2" fill="#059669"
+        data-metric="tokens.output" data-period="2026-08-01T00:00:00+00:00"
+        data-value="1700"><title>Output tokens, 2026-08-01: 1,700</title></rect>
+
+  <rect x="365.0" y="711.077" width="20"
+        height="26.923" rx="2" fill="#059669"
+        data-metric="tokens.output" data-period="2026-09-01T00:00:00+00:00"
+        data-value="1400"><title>Output tokens, 2026-09-01: 1,400</title></rect>
+
+  <rect x="487.0" y="688.0" width="20"
+        height="50.0" rx="2" fill="#059669"
+        data-metric="tokens.output" data-period="2026-10-01T00:00:00+00:00"
+        data-value="2600"><title>Output tokens, 2026-10-01: 2,600</title></rect>
+
+  <rect x="609.0" y="701.462" width="20"
+        height="36.538" rx="2" fill="#059669"
+        data-metric="tokens.output" data-period="2026-11-01T00:00:00+00:00"
+        data-value="1900"><title>Output tokens, 2026-11-01: 1,900</title></rect>
+
+  <rect x="731.0" y="672.615" width="20"
+        height="65.385" rx="2" fill="#059669"
+        data-metric="tokens.output" data-period="2026-12-01T00:00:00+00:00"
+        data-value="3400"><title>Output tokens, 2026-12-01: 3,400</title></rect>
+
+
+  <text x="121.0" y="757" text-anchor="middle" font-size="10"
+        fill="#64748b">Jul 26</text>
+
+  <text x="243.0" y="757" text-anchor="middle" font-size="10"
+        fill="#64748b">Aug 26</text>
+
+  <text x="365.0" y="757" text-anchor="middle" font-size="10"
+        fill="#64748b">Sep 26</text>
+
+  <text x="487.0" y="757" text-anchor="middle" font-size="10"
+        fill="#64748b">Oct 26</text>
+
+  <text x="609.0" y="757" text-anchor="middle" font-size="10"
+        fill="#64748b">Nov 26</text>
+
+  <text x="731.0" y="757" text-anchor="middle" font-size="10"
+        fill="#64748b">Dec 26</text>
+
+  <text x="60" y="778" font-size="10" fill="#64748b">
+    Missing periods are gaps, not zero usage.</text>
+
+
+  <text x="28" y="812" font-size="11" fill="#64748b">Models / AI credits: gross</text>
+
+
+  <text x="28" y="856" font-size="11" fill="#64748b">GPT-5</text>
+
+  <rect x="28" y="865" width="764" height="8" rx="4"
+        fill="#dce4ee"/>
+  <rect x="28" y="865" width="764.0" height="8" rx="4"
+        fill="#3b82f6"/>
+  <text x="792" y="856" text-anchor="end" font-size="11">
+    600 credits</text>
+
+
+
+  <text x="28" y="900" font-size="11" fill="#64748b">AI credits: discount: 420 credits</text>
+
+  <text x="28" y="919" font-size="11" fill="#64748b">AI credits: gross: 600 credits</text>
+
+  <text x="28" y="938" font-size="11" fill="#64748b">AI credits: net: 180 credits</text>
+
+  <text x="28" y="957" font-size="11" fill="#64748b">Billing amount: discount: 6 source_amount</text>
+
+  <text x="28" y="976" font-size="11" fill="#64748b">Billing amount: gross: 12 source_amount</text>
+
+  <text x="28" y="995" font-size="11" fill="#64748b">Billing amount: net: 6 source_amount</text>
+
+  <text x="28" y="1014" font-size="11" fill="#64748b">Premium Requests amount: discount: 6 source_amount</text>
+
+  <text x="28" y="1033" font-size="11" fill="#64748b">Premium Requests amount: gross: 6 source_amount</text>
+
+  <text x="28" y="1052" font-size="11" fill="#64748b">Premium Requests amount: net: 0 source_amount</text>
+
+  <text x="28" y="1071" font-size="11" fill="#64748b">Premium requests: discount: 30 requests</text>
+
+  <text x="28" y="1090" font-size="11" fill="#64748b">Premium requests: net: 0 requests</text>
+
+  <text x="28" y="1109" font-size="11" fill="#64748b">Premium requests: gross: 30 requests</text>
+
+  <text x="28" y="1128" font-size="11" fill="#64748b">Tokens: cache read: 4800 tokens</text>
+
+  <text x="28" y="1147" font-size="11" fill="#64748b">Tokens: cache write: 1200 tokens</text>
+
+  <text x="28" y="1166" font-size="11" fill="#64748b">Tokens: image input: 600 tokens</text>
+
+  <text x="28" y="1185" font-size="11" fill="#64748b">Tokens: image output: 300 tokens</text>
+
+  <text x="28" y="1204" font-size="11" fill="#64748b">Tokens: input: 29100 tokens</text>
+
+  <text x="28" y="1223" font-size="11" fill="#64748b">Tokens: output: 12100 tokens</text>
+
+  <text x="28" y="1242" font-size="11" fill="#64748b">model: GPT-5: 600 credits</text>
+
+  <text x="28" y="1261" font-size="11" fill="#64748b">Data period: 2026-07-01T00:00:00+00:00 to 2027-01-01T00:00:00+00:00</text>
+
+  <text x="28" y="1283" font-size="11" fill="#64748b">First data: 2026-07-01T00:00:00+00:00</text>
+
+  <text x="28" y="1305" font-size="11" fill="#64748b">First collected: 2026-12-19T12:00:00+00:00</text>
+
+  <text x="28" y="1327" font-size="11" fill="#64748b">Last collected: 2026-12-19T12:00:00+00:00</text>
+
+  <line x1="28" y1="1368" x2="792" y2="1368"
+        stroke="#d0d7de"/>
+  <text x="28" y="1389" font-size="10" fill="#64748b">Collected: 2026-12-19T12:00:00+00:00</text>
+</g></svg>

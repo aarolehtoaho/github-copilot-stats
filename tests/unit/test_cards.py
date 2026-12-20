@@ -5,7 +5,8 @@ from xml.etree import ElementTree as ET
 import pytest
 
 from app.cards import render_card
-from app.domain.aggregation import AggregatedStats, MetricTotal
+from app.config.schema import CardConfig, CardSectionsConfig
+from app.domain.aggregation import AggregatedStats, DimensionTotal, MetricTotal
 from app.providers.capabilities import CollectionMode, ProviderCapabilities, TimeGranularity
 from app.settings import ProviderId
 
@@ -229,3 +230,108 @@ def test_wrong_provider_and_invalid_capabilities_rejected() -> None:
 def test_invalid_prebuilt_total_rejected(total) -> None:
     with pytest.raises(ValueError):
         render_card(stats([total]), capabilities(), username="alice")
+
+
+def test_presentation_config_and_compact_numbers_preserve_exact_description():
+    config = CardConfig(
+        theme="midnight", title="<Alice & Co>", footer="Custom <footer>", number_format="compact"
+    )
+    svg = render_card(
+        stats([MetricTotal("tokens.input", "ignored", Decimal("12345.6789"), "tokens")]),
+        capabilities(),
+        username="alice",
+        **config.model_dump(exclude={"sections"}),
+        sections=config.sections,
+    )
+    assert "12.3K" in text(svg)
+    assert "12345.6789 tokens" in text(svg)
+    assert "<Alice & Co>" in text(svg) and "Custom <footer>" in text(svg)
+    assert "Collected:" not in text(svg)
+    assert ET.fromstring(svg).find("svg:rect", NS).get("fill") == "#15132b"
+
+
+def test_section_visibility_removes_metrics_from_accessibility_and_visuals():
+    values = [
+        MetricTotal("tokens.input", "ignored", Decimal(123), "tokens"),
+        MetricTotal("billing.amount.gross", "ignored", Decimal(12), "source_amount"),
+    ]
+    svg = render_card(
+        stats(values),
+        capabilities(),
+        username="alice",
+        layout="full",
+        sections=CardSectionsConfig(token_usage=False, billing=False),
+    )
+    assert "Tokens:" not in text(svg) and "Billing amount:" not in text(svg)
+    assert "No data collected" in text(svg)
+
+
+@pytest.mark.parametrize("layout,limit", [("compact", 0), ("default", 5), ("full", 10)])
+def test_model_breakdowns_are_capability_gated_bounded_and_escaped(layout, limit):
+    metric = "billing.ai_credits.gross_quantity"
+    values = [MetricTotal(metric, "ignored", Decimal(66), "credits")]
+    groups = tuple(
+        DimensionTotal(metric, "credits", "model", f"<model {i}>", Decimal(i)) for i in range(12)
+    )
+    model = stats(values, breakdowns=groups)
+    caps = capabilities(supported_dimensions={"model"})
+    svg = render_card(model, caps, username="alice", layout=layout)
+    content = text(svg)
+    assert ("Models /" in content) == bool(limit)
+    assert ("Additional entries omitted" in content) == bool(limit)
+    for i in range(12):
+        assert (f"<model {i}>" in content) == (i >= 12 - limit)
+    hidden = render_card(model, caps, username="alice", sections=CardSectionsConfig(models=False))
+    assert "<model" not in text(hidden)
+    unsupported = render_card(model, capabilities(), username="alice")
+    assert "<model" not in text(unsupported)
+
+
+def test_unknown_number_format_rejected():
+    with pytest.raises(ValueError, match="number format"):
+        render_card(stats(), capabilities(), username="alice", number_format="unknown")
+
+
+def test_organisation_language_section_preserves_supported_zero():
+    metric = "org.code_generation_activity"
+    caps = capabilities(
+        provider_id=ProviderId.ORGANISATION,
+        supported_metrics={metric},
+        supported_dimensions={"language"},
+        time_granularities={TimeGranularity.DAY},
+    )
+    model = stats(
+        [MetricTotal(metric, "ignored", Decimal(0), "count")],
+        provider_id=ProviderId.ORGANISATION,
+        breakdowns=(DimensionTotal(metric, "count", "language", "Python & XML", Decimal(0)),),
+    )
+    svg = render_card(model, caps, username="alice")
+    assert "Languages / Code generation activities" in text(svg)
+    assert "Python & XML" in text(svg) and "0 count" in text(svg)
+    hidden = render_card(
+        model, caps, username="alice", sections=CardSectionsConfig(languages=False)
+    )
+    assert "Python & XML" not in text(hidden)
+
+
+def test_opentelemetry_activity_visibility_is_independent_of_tokens():
+    keys = {"otel.agent_sessions", "otel.tokens.input"}
+    caps = capabilities(
+        provider_id=ProviderId.OPENTELEMETRY,
+        supported_metrics=keys,
+        historical_backfill=False,
+        collection_mode=CollectionMode.EVENT_DRIVEN,
+        time_granularities={TimeGranularity.EVENT},
+    )
+    model = stats(
+        [
+            MetricTotal("otel.agent_sessions", "ignored", Decimal(2), "count"),
+            MetricTotal("otel.tokens.input", "ignored", Decimal(100), "tokens"),
+        ],
+        provider_id=ProviderId.OPENTELEMETRY,
+    )
+    svg = render_card(
+        model, caps, username="alice", sections=CardSectionsConfig(agent_activity=False)
+    )
+    assert "Agent sessions" not in text(svg)
+    assert "Input tokens" in text(svg)

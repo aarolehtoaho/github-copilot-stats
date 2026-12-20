@@ -27,6 +27,9 @@ DEFAULT_CONFIG = {
         "theme": "dark",
         "layout": "default",
         "show_updated_at": True,
+        "title": None,
+        "footer": None,
+        "number_format": "exact",
         "sections": {
             "models": True,
             "token_usage": True,

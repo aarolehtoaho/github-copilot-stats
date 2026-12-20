@@ -160,10 +160,10 @@ def test_xml_sensitive_demo_label_is_escaped(demos):
 def test_manifest_and_gallery_label_every_case_and_variant(demos):
     _, _, artifacts = demos
     manifest = json.loads((artifacts / "manifest.json").read_text(encoding="utf-8"))
-    assert len(manifest) == 13
+    assert len(manifest) == 16
     assert {entry["case"] for entry in manifest} == set(CASES)
     assert {entry["provider"] for entry in manifest} == {"personal_billing"}
-    assert len([entry for entry in manifest if entry["case"] == "normal"]) == 6
+    assert len([entry for entry in manifest if entry["case"] == "normal"]) == 9
     gallery = (artifacts / "index.html").read_text(encoding="utf-8")
     assert "Not live account activity" in gallery
     assert DEMO_TOKEN not in gallery
