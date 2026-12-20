@@ -1,5 +1,8 @@
 # Personal billing setup
 
+For hosted deployment without a personal computer, follow [Vercel + Neon](../DEPLOYMENT.md).
+Enter the values below in Vercel's dashboard; Docker/local commands are alternatives.
+
 Use a GitHub account billed directly for Copilot, not a managed organization license.
 Create a fine-grained token owned by that account with **Plan: read**. Endpoint access
 depends on account eligibility; synthetic tests do not establish access for your account.

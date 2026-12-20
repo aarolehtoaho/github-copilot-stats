@@ -22,6 +22,12 @@ The public YAML file is for non-secret behavior. Secrets remain in environment v
 
 ## Files
 
+For Vercel, enter secrets as dashboard environment variables and paste the complete
+YAML document into optional `PUBLIC_CONFIG_YAML`. It overrides the local file. The
+hosted build validates it and migrates Neon PostgreSQL; no secret file needs to be
+committed. `DATA_PROVIDER` and `GITHUB_USERNAME` still select the effective provider
+and account. `CRON_SECRET` protects the internal scheduled route. See [Deployment](DEPLOYMENT.md).
+
 - [.env.example](../.env.example) contains deployment placeholders.
 - [config/config.example.yml](../config/config.example.yml) contains the complete public schema.
 - Unknown YAML keys are rejected.
@@ -122,11 +128,18 @@ Decimal values are JSON strings to retain precision. Other usernames return `404
 visibility controls SVG, not the JSON aggregates; disable JSON when those aggregates
 should not be public. Neither route performs a GitHub fetch or starts synchronization.
 
-`api.cache_ttl_seconds` bounds the in-process SVG/JSON cache lifetime; zero disables reuse.
+For SQLite, `api.cache_ttl_seconds` bounds the in-process SVG/JSON cache lifetime; zero disables reuse.
 Committed SQLite writes, including CLI collectors and other web workers, invalidate the
 cache on the next request. Configuration changes require a service restart. Responses
 include ETags and support `If-None-Match`; HTTP caches must revalidate. Data is marked
 stale after twice the selected provider's configured collection interval.
+
+PostgreSQL reads fresh committed history on every request rather than using SQLite's
+`PRAGMA data_version` cache. Vercel schedules authenticated collection at
+`/api/internal/sync`; missing/incorrect `CRON_SECRET` returns `401`. Collection requires
+PostgreSQL, bounds runtime, and prevents overlapping cron runs using a transaction-scoped
+advisory lock. Cards never call it. The daily Hobby schedule is separate from the
+provider's configured minimum attempt interval; use `24h` for daily polling deployments.
 
 `/health` checks the process. `/ready` verifies the actual database schema and returns
 `503` until storage is accessible and migrated. It reports sanitized collection metadata,

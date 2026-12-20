@@ -1,5 +1,8 @@
 # Organization and enterprise setup
 
+For hosted deployment without a personal computer, follow [Vercel + Neon](../DEPLOYMENT.md).
+Enter the values below in Vercel's dashboard; Docker/local commands are alternatives.
+
 Use an eligible organization/enterprise with Copilot usage metrics policy enabled.
 The token needs the selected scope's metrics permission and the appropriate account
 role. Verify current requirements in GitHub's [usage metrics documentation](https://docs.github.com/en/rest/copilot/copilot-usage-metrics).

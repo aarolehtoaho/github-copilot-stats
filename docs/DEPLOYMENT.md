@@ -1,6 +1,145 @@
 # Deployment
 
-## Docker Compose
+## Recommended: Vercel + Neon (hosted, free tiers)
+
+This runs the API and embeddable SVG on Vercel, stores history in Neon PostgreSQL,
+and uses an authenticated Vercel cron job for collection. No personal computer or
+continuously running worker is required. SQLite/Docker remains an alternative below.
+
+Vercel Hobby and Neon Free have usage quotas; this is not unlimited hosting or an SLA.
+Keep both on their free plans and monitor usage. Render's free service is not a substitute
+for persistent SQLite: its filesystem is ephemeral and its free PostgreSQL expires
+after 30 days. See [Vercel Hobby](https://vercel.com/docs/plans/hobby),
+[Neon plans](https://neon.com/docs/introduction/plans), and [Render Free](https://render.com/docs/free).
+
+### 1. Put the application in your GitHub fork
+
+Fork this repository, or push these changes to your existing fork through your normal
+Git workflow. Never commit `.env`, real database URLs, or private configuration files.
+Vercel deploys the committed repository, not uncommitted files on your computer.
+
+### 2. Create a free Neon database
+
+1. Sign in to [Neon](https://console.neon.tech/) and create a project on **Free**.
+2. Choose a region near your intended Vercel region.
+3. Open **Connect**, select the database/role, and enable **connection pooling**.
+4. Copy the PostgreSQL connection string, including its password and TLS parameters.
+   It usually starts with `postgresql://` and includes `sslmode=require`.
+
+That complete string becomes `DATABASE_URL` in Vercel. Do not use the local
+`sqlite:///...` value from `.env.example`. Keep this URL private. A separate database
+or Neon branch should be used for preview/testing deployments.
+
+### 3. Import your fork into Vercel and enter secrets
+
+In [Vercel New Project](https://vercel.com/new), import your fork. Keep the repository
+root as **Root Directory** and use the detected **FastAPI** framework. The committed
+`vercel.json` supplies the build command, function settings, and daily cron job.
+You do not need to run Docker or Uvicorn yourself.
+
+Before clicking **Deploy**, add these **Production environment variables**:
+
+| Variable | Value |
+|---|---|
+| `DATA_PROVIDER` | `personal_billing`, `organisation`, or `opentelemetry` |
+| `GITHUB_USERNAME` | Your actual GitHub username |
+| `DATABASE_URL` | The complete Neon connection string |
+| `CRON_SECRET` | A new random secret of at least 16 characters; required for all Vercel modes |
+| `GITHUB_TOKEN` | Your GitHub token for billing or managed reports; not required for OTel |
+| `GITHUB_ORGANISATION` or `GITHUB_ENTERPRISE` | Exactly one target, only for managed reports |
+| `OTEL_INGEST_TOKEN` | A separate ingest secret, only for OTel |
+
+Generate a secret locally with `openssl rand -hex 32`, then paste the output into
+the appropriate Vercel field. Use different secrets for cron and OTel. Never put them
+in an embed URL. Provider permissions are explained in the [provider guides](providers/).
+
+You can copy values from your private `.env` into the dashboard (or import `.env` if
+the dashboard offers that action), but **override `DATABASE_URL` with Neon** and add
+`CRON_SECRET`. Vercel uses dashboard variables; the actual `.env` is excluded from
+deployment uploads and function bundles. Do not enable production credentials for
+untrusted pull-request previews.
+
+### 4. Copy your YAML settings into Vercel
+
+Add an optional multiline environment variable named **`PUBLIC_CONFIG_YAML`**. Paste
+the complete contents of your local `config/config.yml` into its value. It takes
+precedence over the local YAML file and is validated against the same schema.
+The private local file is not uploaded or committed. There is no special `.config`
+file: the supported configuration is `config/config.yml` or `PUBLIC_CONFIG_YAML`.
+
+For an easy first personal-billing deployment, use:
+
+```yaml
+app:
+  username: YOUR_GITHUB_USERNAME
+data_source:
+  provider: personal_billing
+  personal_billing:
+    sync_interval: 24h
+    backfill_months: 1
+card:
+  theme: dark
+  layout: default
+```
+
+Replace the username. After verifying collection, increase `backfill_months` up to
+24 if desired. Start small to keep initial collection within the function time limit.
+Existing retained history is not deleted when changing this setting. OTel deployments
+must instead select `opentelemetry` and set `data_source.opentelemetry.enabled: true`.
+Keep prompts/response capture disabled. Secrets belong in their own environment fields,
+not the YAML. See [Configuration](CONFIGURATION.md) for all supported settings.
+
+### 5. Deploy, check readiness, and collect
+
+Click **Deploy**. The build validates configuration and runs Alembic migrations against
+Neon before deployment. It does not fetch GitHub reports during the build. Missing or
+invalid settings fail explicitly; the build never substitutes temporary SQLite storage.
+
+Open `https://YOUR-PROJECT.vercel.app/ready` and confirm a `200` ready response.
+Open `https://YOUR-PROJECT.vercel.app/YOUR_GITHUB_USERNAME.svg` to see the card.
+An empty card before the first collection is normal.
+
+The committed cron calls `/api/internal/sync` once daily, at `0 0 * * *` UTC.
+On Hobby, invocation timing can be imprecise; the deployment must be in Production.
+For the first billing/managed collection, open Vercel's **Schedules / Cron Jobs** page
+and use the job's manual run action, then check its logs and reload the card. Vercel
+sends `CRON_SECRET` as a bearer header. Opening this route in a browser without that
+header correctly returns `401`; never add the secret to a query string.
+
+Collection is bounded to 240 seconds within a 300-second function. Overlapping runs
+return `409`; source failures/partial results return an error status while preserving
+previously committed history. A timeout can require a smaller backfill and another run.
+Public SVG/JSON requests only read the database; they never trigger GitHub polling.
+OTel mode receives metrics by HTTP and its cron returns `event_driven` without polling.
+Native VS Code exporter compatibility remains limited as explained in the OTel guide.
+
+### 6. Embed your public Vercel URL
+
+Ensure your **Production deployment is publicly accessible**, not behind Vercel login
+or Deployment Protection. GitHub's image proxy must be able to fetch it anonymously.
+Keep previews protected as needed; never expose administrative credentials.
+
+```markdown
+![GitHub Copilot Stats](https://YOUR-PROJECT.vercel.app/YOUR_GITHUB_USERNAME.svg)
+```
+
+Paste that into your GitHub profile README. Use the stable production domain, not an
+individual preview URL. GitHub may cache images, so display updates may lag collection.
+
+### Updating, rotation, and backups
+
+- Push code changes to redeploy. Editing dashboard variables or `PUBLIC_CONFIG_YAML`
+  requires a redeployment before the server sees them.
+- Keep Production and Preview database/credential scopes separate. Preview migrations
+  must not modify the production database.
+- Rotate secrets in Vercel and sending clients, redeploy, then revoke old GitHub tokens.
+- PostgreSQL responses read fresh committed data without SQLite's process-local cache.
+  OTel rate limits remain per process; use gateway limits if global enforcement is needed.
+- Use Neon's export/restore tools or PostgreSQL backups for hosted history. The SQLite
+  backup CLI below is **not** for Neon. Check Free plan restore limits and keep your own
+  protected export if long-term recovery matters.
+
+## Alternative: Docker Compose on a server or locally
 
 1. Copy `.env.example` to `.env` and replace placeholders.
 2. Copy `config/config.example.yml` to `config/config.yml`.
@@ -37,7 +176,7 @@ the worker before using `docker compose exec copilot-stats python -m scripts.syn
 manually; restart it afterward. Do not run parallel manual collectors. The worker is a
 Linux/POSIX entry point; other deployments can schedule the one-shot CLI themselves.
 
-## HTTPS and privacy
+## Docker HTTPS and shared privacy guidance
 
 The published port is bound to `127.0.0.1:8000`, not the public network. Terminate TLS
 at a reverse proxy and forward to that loopback address. Do not expose port 8000
@@ -59,7 +198,7 @@ capture and unauthenticated ingestion cannot be enabled. Never put prompts, resp
 code, or credentials in allowed model/client/device labels. Rate limits are per process;
 keep one web process unless an external gateway enforces installation-wide limits.
 
-## Credential rotation
+## Docker credential rotation
 
 Keep `.env` private (for example, mode `600`) and out of version control and backups of
 public configuration. Use least-privilege GitHub tokens and a high-entropy ingest token.
@@ -69,7 +208,7 @@ service; the previous bearer token stops working immediately. Restarting alone d
 reload a changed Compose environment file: use `docker compose up -d --force-recreate`
 (with `--profile polling` for polling deployments). No credentials are accepted in URLs.
 
-## Backup and restore
+## SQLite/Docker backup and restore
 
 Create a consistent SQLite backup using the online backup API; do not copy a live
 database file without its WAL. The command never overwrites an existing destination
