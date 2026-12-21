@@ -250,6 +250,60 @@ def test_presentation_config_and_compact_numbers_preserve_exact_description():
     assert ET.fromstring(svg).find("svg:rect", NS).get("fill") == "#15132b"
 
 
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        ("191.47852670", "191.48"),
+        ("1.925", "1.92"),
+        ("1.935", "1.94"),
+        ("0", "0.00"),
+        ("193961", "193,961.00"),
+        ("123456789012345678901234567890.125", "123,456,789,012,345,678,901,234,567,890.12"),
+    ],
+)
+def test_rounded_numbers_preserve_exact_accessibility_values(value, expected):
+    config = CardConfig(number_format="rounded")
+    svg = render_card(
+        stats([MetricTotal("tokens.input", "ignored", Decimal(value), "tokens")]),
+        capabilities(),
+        username="alice",
+        **config.model_dump(exclude={"sections"}),
+        sections=config.sections,
+    )
+    root = ET.fromstring(svg)
+    assert expected in " ".join(node.text or "" for node in root.findall(".//svg:text", NS))
+    assert f"{value} tokens" in root.find("svg:desc", NS).text
+
+
+def test_rounded_billing_and_model_labels_keep_exact_segment_data():
+    value = Decimal("1.914785148")
+    totals = [
+        MetricTotal(f"billing.amount.{kind}", "ignored", amount, "source_amount")
+        for kind, amount in (("gross", value), ("discount", value), ("net", Decimal(0)))
+    ]
+    totals.append(MetricTotal("billing.ai_credits.gross_quantity", "ignored", value, "ai-credits"))
+    svg = render_card(
+        stats(
+            totals,
+            breakdowns=(
+                DimensionTotal(
+                    "model", "Example", "billing.ai_credits.gross_quantity", value, "ai-credits"
+                ),
+            ),
+        ),
+        capabilities(supported_dimensions={"model"}),
+        username="alice",
+        number_format="rounded",
+    )
+    root = ET.fromstring(svg)
+    visible = " ".join(node.text or "" for node in root.findall(".//svg:text", NS))
+    assert "Gross 1.91 reported amount" in visible
+    assert "Discount 1.91" in visible and "Net 0.00" in visible
+    assert "1.91 ai-credits" in visible
+    assert "1.914785148" not in visible
+    assert any(node.get("data-value") == "1.914785148" for node in root.iter())
+
+
 def test_section_visibility_removes_metrics_from_accessibility_and_visuals():
     values = [
         MetricTotal("tokens.input", "ignored", Decimal(123), "tokens"),

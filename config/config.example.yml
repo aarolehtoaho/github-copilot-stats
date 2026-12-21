@@ -51,7 +51,8 @@ card:
   title: null
   footer: null
   # Compact abbreviates summary tiles; exact values remain in accessibility text.
-  number_format: exact
+  # Rounded shows summary and billing values with two decimal places. Exact shows all values with full precision.
+  number_format: rounded
   # Sections require both declared provider capabilities and collected data.
   sections:
     models: true

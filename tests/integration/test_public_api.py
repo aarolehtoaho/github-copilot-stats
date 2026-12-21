@@ -179,6 +179,16 @@ def test_empty_state_and_real_database_readiness(server):
     assert "otel-secret" not in client.get("/ready").text
 
 
+def test_rounded_card_does_not_round_json_statistics(server):
+    client, service = server()
+    write_value(service)
+    service.config.card.number_format = "rounded"
+    svg = client.get("/alice.svg")
+    assert svg.status_code == 200 and "12,345.68" in svg.text
+    assert client.get("/api/alice").json()["metrics"][0]["value"] == "12345.67890123456789"
+    assert client.get("/config").json()["card"]["number_format"] == "rounded"
+
+
 @pytest.mark.parametrize("provider", list(ProviderId))
 def test_public_config_reports_effective_yaml_defaults_without_internal_settings(server, provider):
     client, service = server(

@@ -296,6 +296,24 @@ def test_partial_failure_preserves_previous_report_rows_and_checkpoint(engine):
         assert session.scalar(select(SyncRun).order_by(SyncRun.id.desc())).status == "partial"
 
 
+def test_initial_invalid_report_commits_valid_reports_and_logs_safe_scope(engine, caplog):
+    client = FakeClient()
+    client.failures["premium_request"] = ProviderErrorCode.INVALID_PAYLOAD
+    result = asyncio.run(BillingSynchronizer(engine, provider(client)).run())
+    assert result.partial and result.observations
+    assert result.warnings == [ProviderErrorCode.INVALID_PAYLOAD]
+    with Session(engine) as session:
+        state = session.scalar(select(ProviderState))
+        assert state.last_success_at is None
+        assert state.last_attempt_at == NOW
+        assert state.last_error_code == "invalid_payload"
+        assert "ai_credit:2026-12" in state.checkpoint
+        assert "premium_request:2026-12" not in state.checkpoint
+        assert session.scalar(select(SyncRun)).status == "partial"
+    assert "report=premium_request period=2026-12 code=invalid_payload" in caplog.text
+    assert "octocat" not in caplog.text and "test-token" not in caplog.text
+
+
 def test_identity_failure_writes_only_sanitized_operational_state(engine):
     client = FakeClient()
     client.failures["identity"] = ProviderErrorCode.AUTHENTICATION

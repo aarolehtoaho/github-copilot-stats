@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 
@@ -118,6 +119,13 @@ class PersonalBillingProvider:
                     observations.extend(rows)
                     completed_periods[key] = self.clock().isoformat()
                 except ProviderError as error:
+                    logging.getLogger(__name__).warning(
+                        "Billing report collection failed: report=%s period=%04d-%02d code=%s",
+                        report_type,
+                        year,
+                        month,
+                        error.code.value,
+                    )
                     if error.code in {
                         ProviderErrorCode.AUTHENTICATION,
                         ProviderErrorCode.CONFIGURATION,

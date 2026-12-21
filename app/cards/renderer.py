@@ -1,7 +1,7 @@
 """Deterministic visual cards over provider-scoped, retained observations."""
 
 from datetime import timedelta
-from decimal import Decimal, localcontext
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from math import ceil
 
 from jinja2 import Environment, StrictUndefined
@@ -162,6 +162,12 @@ def _ratio(value: Decimal, maximum: Decimal) -> float:
         return float(max(Decimal(0), min(Decimal(1), value / maximum))) if maximum > 0 else 0.0
 
 
+def _rounded_number(value: Decimal) -> str:
+    with localcontext() as context:
+        context.rounding = ROUND_HALF_EVEN
+        return format(value, ",.2f")
+
+
 def _axis_label(value: Decimal) -> str:
     for scale, suffix in (
         (Decimal("1e12"), "T"),
@@ -196,12 +202,17 @@ def render_card(
         raise ValueError("Stats belong to another provider")
     if theme not in _THEMES or layout not in {"compact", "default", "full"}:
         raise ValueError("Unknown card theme or layout")
-    if number_format not in {"exact", "compact"}:
+    if number_format not in {"exact", "compact", "rounded"}:
         raise ValueError("Unknown number format")
     sections = sections or CardSectionsConfig()
     heading = _xml_text(title if title is not None else username)
     width = max({"compact": 540, "default": 760, "full": 820}[layout], len(heading) * 21 + 56)
-    display_number = _number if number_format == "exact" else _axis_label
+    display_number = {
+        "exact": _number,
+        "compact": _axis_label,
+        "rounded": _rounded_number,
+    }[number_format]
+    detail_number = _rounded_number if number_format == "rounded" else _number
     plot_width = width - 56
     totals = {}
     descriptions = []
@@ -337,9 +348,9 @@ def render_card(
                         "label": label,
                         "y": y,
                         "unit": "reported amount" if unit == "source_amount" else _xml_text(unit),
-                        "gross": _number(gross.value),
-                        "discount": _number(discount.value) if discount else "not reported",
-                        "net": _number(net.value) if net else "not reported",
+                        "gross": detail_number(gross.value),
+                        "discount": detail_number(discount.value) if discount else "not reported",
+                        "net": detail_number(net.value) if net else "not reported",
                         "reconciled": reconciled,
                         "discount_width": round(plot_width * _ratio(discount.value, gross.value), 3)
                         if reconciled and discount is not None
@@ -465,7 +476,7 @@ def render_card(
                     "label": _xml_text(
                         METRIC_REGISTRY.get(total.metric_key, stats.provider_id).label
                     ),
-                    "value": _number(total.value),
+                    "value": detail_number(total.value),
                     "unit": _xml_text(total.unit),
                     "width": round(plot_width * _ratio(total.value, maximum), 3),
                 }

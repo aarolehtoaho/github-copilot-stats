@@ -137,7 +137,7 @@ class CardConfig(BaseModel):
     show_updated_at: bool = True
     title: str | None = Field(default=None, max_length=80)
     footer: str | None = Field(default=None, max_length=120)
-    number_format: Literal["exact", "compact"] = "exact"
+    number_format: Literal["exact", "compact", "rounded"] = "exact"
     sections: CardSectionsConfig = Field(default_factory=CardSectionsConfig)
 
 
