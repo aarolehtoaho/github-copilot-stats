@@ -1,5 +1,7 @@
 # Configuration
 
+[All user guides](README.md) · [Deployment](DEPLOYMENT.md)
+
 ## Provider precedence
 
 `DATA_PROVIDER` in the environment overrides `data_source.provider` in YAML. A deployment must still select exactly one provider.
@@ -32,7 +34,8 @@ and account. `CRON_SECRET` protects the internal scheduled route. See [Deploymen
 - [config/config.example.yml](../config/config.example.yml) contains the complete public schema.
 - Unknown YAML keys are rejected.
 
-Validate the public configuration and environment:
+Vercel validates settings during the build. For a configured local installation,
+you can also validate the public configuration and environment:
 
 ```bash
 .venv/bin/python scripts/validate_config.py
@@ -52,7 +55,9 @@ Validate the public configuration and environment:
 
 At least one report must be enabled. Successful historical months are refreshed after seven days; the current month is fetched on every due invocation. Failed months do not advance their checkpoints. Collection does not manufacture daily records from monthly totals.
 
-Apply the schema, then invoke the manual collector from the project root:
+Vercel automatically migrates storage during the build and collects through its
+authenticated cron. Do not run the local commands below as additional Vercel setup.
+For a local Python installation, apply the schema and invoke the collector from the project root:
 
 ```bash
 alembic upgrade head
@@ -110,7 +115,16 @@ metric and collection metadata. Additional entries are explicitly marked omitted
 `card.title` and `card.footer` optionally replace the visible heading and footer.
 `card.show_updated_at` controls the default collection timestamp footer. A custom
 footer replaces that default. `card.number_format` is `exact` (grouped decimal values)
-or `compact` (abbreviated summary values); accessibility descriptions and chart
+or `compact` (abbreviated summary values), or `rounded` (two decimal places for summary,
+billing, and model/language values, with half-even rounding). For example:
+
+```yaml
+card:
+  number_format: rounded
+```
+
+Rounding changes presentation only, not stored observations or JSON statistics.
+Accessibility descriptions, full-layout exact details, and chart
 tooltips retain exact values.
 
 `card.sections` controls `models`, `languages`, `billing`, `token_usage`, and
@@ -120,6 +134,15 @@ language bars compare one provider-specific metric and unit at a time; they are 
 percentages of all usage. Missing or incomplete metrics are omitted, not shown as zero.
 
 ## Public routes and caching
+
+`/config` returns the effective validated public configuration, including defaults
+and the username/provider selected by environment variables. Its top-level sections
+are `app`, `data_source`, `stats`, `card`, and `api`. Organization/enterprise targets
+and download-host allowlists are omitted, as are all environment secrets, database
+URLs, and raw YAML. Keep custom titles, footers, and filters non-secret: they are
+public configuration. The endpoint does not access storage or start collection,
+uses `Cache-Control: no-store`, and remains available when statistics JSON is disabled.
+Configuration changes still require a restart or Vercel redeployment.
 
 `/{username}` and `/{username}.svg` serve the same self-contained SVG. `/api/{username}`
 returns selected normalized metrics, chart series, capabilities, and collection metadata;
@@ -143,8 +166,9 @@ provider's configured minimum attempt interval; use `24h` for daily polling depl
 
 `/health` checks the process. `/ready` verifies the actual database schema and returns
 `503` until storage is accessible and migrated. It reports sanitized collection metadata,
-not token validity or live GitHub availability. Run `alembic upgrade head` explicitly;
-the web service never creates tables or applies migrations automatically. Use the local
+not token validity or live GitHub availability. Vercel's build and Docker's migration
+service prepare storage; local Python installations run `alembic upgrade head` explicitly.
+The web service never creates tables or applies migrations automatically. Use the local
 `python -m scripts.sync_once` CLI for administration; there is no public sync endpoint.
 
 ## Limited OTLP JSON ingestion

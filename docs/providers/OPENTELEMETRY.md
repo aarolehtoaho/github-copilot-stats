@@ -1,203 +1,103 @@
-# OpenTelemetry setup, step by step
+# OpenTelemetry setup
 
-For hosted setup without running a personal computer, start with
-[Vercel + Neon deployment](../DEPLOYMENT.md). Set the ingest key and YAML values in
-Vercel's dashboard; the local/Docker steps below remain an alternative.
+[All guides](../README.md) · [Deployment](../DEPLOYMENT.md)
 
-There are two separate parts:
+**Advanced option:** this server receives a limited set of OTLP/HTTP JSON metrics.
+It is not a verified plug-and-play connection to the stock VS Code Copilot exporter.
+Choose [personal billing](PERSONAL_BILLING.md) if you want a personal-account card
+without setting up a compatible telemetry sender.
 
-- **This server:** receives five supported OTLP/HTTP JSON delta metrics, authenticated
-  with a secret you generate. Steps 1-5 configure and check the server.
-- **VS Code monitoring:** can export telemetry to a private local file. Step 6 enables
-  that monitoring, but does **not** automatically feed this server.
+## 1. Check your sender's compatibility
 
-**Direct VS Code exporter-to-card integration is not verified.** Native exports may
-need a translator for this server's limited metric format. Generating a key alone does
-not resolve that compatibility gap.
+Before deploying, confirm your client can send:
 
-## 1. Prepare the configuration files
+- OTLP/HTTP **JSON**, not protobuf, traces, or logs.
+- **Delta sums**, not cumulative counters, gauges, or histograms.
+- The five supported metric names and units in [the receiver contract](../CONFIGURATION.md#limited-otlp-json-ingestion).
+- An `Authorization: Bearer <key>` header over HTTPS.
 
-Open the VS Code integrated terminal in the cloned repository's root directory.
-Create the example copies only if the files do not already exist:
+Native VS Code output can use different names, signals, and encodings. A translator
+may be required; this project does not currently provide a verified native exporter
+translator. Do not assume entering an endpoint and key in VS Code will populate the card.
 
-```bash
-test -f .env || cp .env.example .env
-test -f config/config.yml || cp config/config.example.yml config/config.yml
-```
+## 2. Generate an ingest key
 
-If you already have these files, edit them rather than replacing your existing settings.
-
-## 2. Generate your server key
-
-`OTEL_INGEST_TOKEN` is a shared secret **you create**, not a GitHub personal access
-token and not a key obtained from VS Code or a website.
-
-Run this command in your local terminal if OpenSSL is installed:
+Run this in a trusted local terminal:
 
 ```bash
 openssl rand -hex 32
 ```
 
-It securely generates 32 random bytes and **prints a 64-character key** on one line.
-Copy that entire output line. It is the value to paste into `.env` in step 3.
-The command does not edit `.env`, start a server, or enable telemetry.
+Copy the entire output privately. This is **your server's shared secret**, not a
+GitHub token or a key obtained from VS Code. Generate a separate secret for Vercel's
+`CRON_SECRET`; do not reuse the ingest key.
 
-### Python alternative:
+## 3. Prepare the environment variables
 
-If the project's Python virtual environment already exists, this command is an
-**alternative key generator**
+Add these to Vercel's **Production environment**:
 
-```bash
-.venv/bin/python -c "import secrets; print(secrets.token_urlsafe(32))"
-```
+| Variable | Value |
+|---|---|
+| `DATA_PROVIDER` | `opentelemetry` |
+| `GITHUB_USERNAME` | Your actual GitHub username |
+| `OTEL_INGEST_TOKEN` | The key from step 2 |
 
-If `.venv/bin/python` does not exist but Python 3 is installed, use:
+`GITHUB_TOKEN` is not required. The [deployment guide](../DEPLOYMENT.md) adds the
+database URL and cron secret. For local/Docker hosting, put credentials in a private
+`.env`; keep it out of version control.
 
-```bash
-python3 -c "import secrets; print(secrets.token_urlsafe(32))"
-```
+## 4. Prepare the public configuration
 
-## 3. Paste the key into `.env`
-
-Open `.env` in VS Code and set these values:
-
-```dotenv
-DATA_PROVIDER=opentelemetry
-GITHUB_USERNAME=YOUR_ACTUAL_GITHUB_USERNAME
-OTEL_INGEST_TOKEN=PASTE_THE_GENERATED_KEY_HERE
-```
-
-Replace both placeholders. Paste the key directly after `OTEL_INGEST_TOKEN=`, with
-no spaces or extra lines. Save the file. `GITHUB_TOKEN` is not required for OTel mode.
-Environment variables already set in your terminal override corresponding `.env` values.
-
-On Linux/macOS, restrict access to the file:
-
-```bash
-chmod 600 .env
-```
-
-Keep `.env` out of version control. A client sending supported metrics uses this same
-key in its `Authorization: Bearer <key>` header. You do not need this key for VS Code's
-file exporter in step 6.
-
-## 4. Enable and start the receiver
-
-Open `config/config.yml`. Update the existing `data_source` section (do not add a
-second section with the same name):
+Paste this into `PUBLIC_CONFIG_YAML`, replacing the username:
 
 ```yaml
+app:
+  username: YOUR_GITHUB_USERNAME
 data_source:
   provider: opentelemetry
   opentelemetry:
     enabled: true
     content_capture: false
     require_authentication: true
+card:
+  theme: dark
+  layout: default
+  number_format: rounded
 ```
 
-Keep other settings as needed. Content capture and unauthenticated ingestion cannot
-be enabled. Save the file. If you are switching from a polling deployment, stop its
-worker first:
+Content capture and unauthenticated ingestion cannot be enabled.
 
-```bash
-docker compose --profile polling stop worker
-```
+## 5. Deploy and connect your sender
 
-Then start Docker Compose from the repository root:
+1. Follow [Vercel + Neon deployment](../DEPLOYMENT.md#recommended-vercel--neon-hosted-free-tiers).
+2. Confirm `/ready` is ready and `/config` shows telemetry enabled.
+3. Configure your compatible client to send `application/json` to
+   `https://YOUR-PROJECT.vercel.app/metrics/otlp/v1/metrics`.
+4. Configure its bearer header with the ingest key, using the client's private secret
+   storage. Never place the key in YAML, labels, or the endpoint URL.
+5. Send supported metrics and inspect the client's response. `200` with `{}` means
+   the batch was accepted into storage; reload your SVG and embed its public URL.
 
-```bash
-docker compose up -d --build
-curl --fail http://localhost:8000/ready
-```
+There is no historical backfill. The cron returns `event_driven` and does not fetch
+telemetry. Each sending device/profile needs its own configuration; optional
+`service.instance.id` labels distinguish devices using the same installation key.
+Do not start the Docker polling profile for this provider.
 
-Do **not** use `--profile polling` when starting OTel: it receives events rather than
-polling GitHub.
+## Troubleshooting and privacy
 
-A successful readiness response confirms the server and storage are ready; it does
-not confirm that any telemetry has arrived. An empty card is expected before ingestion.
-Configure [HTTPS at a reverse proxy](../DEPLOYMENT.md) before accepting remote exports.
+| Response | Meaning |
+|---|---|
+| `400` | Invalid batch, timestamps, metric names, units, or unsupported format |
+| `401` | Missing or incorrect ingest key |
+| `429` | Rate limit reached; respect `Retry-After` |
+| `503` | Storage is unavailable; check `/ready` |
 
-## 5. Optionally test the configured key locally
-
-This check requires Python 3.12 or newer and the project's development environment. If you have not
-created it, run these commands from the repository root:
-
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -e ".[dev]"
-```
-
-Then run:
-
-```bash
-.venv/bin/python -m pytest tests/live -k otel --run-live -rs
-```
-
-- **Passed:** the configured key works with a real receiver in the test process.
-- **Skipped:** the output lists missing or placeholder configuration keys.
-- **Failed:** inspect the reported configuration, authentication, or storage failure.
-
-The test uses temporary migrated storage, not your running deployment. It does not
-send data externally or add synthetic events to your real card. No running Docker
-server is required for this test. It is always skipped in CI.
-
-Passing validates the **server/key path only**, not a VS Code exporter or translator.
-
-## 6. Optionally enable private file monitoring in VS Code
-
-This is a separate diagnostic step; skip it if you only want to configure the receiver.
-
-1. Create a private local directory outside the repository for telemetry output.
-2. Open the Command Palette and select **Preferences: Open User Settings (JSON)**.
-3. Merge the following settings into your existing settings object. Do not replace
-   your other settings. For **Agent Host** sessions:
-
-```json
-{
-  "chat.agentHost.otel.enabled": true,
-  "chat.agentHost.otel.exporterType": "file",
-  "chat.agentHost.otel.captureContent": false,
-  "chat.agentHost.otel.outfile": "/ABSOLUTE/PRIVATE/PATH/copilot-otel.jsonl"
-}
-```
-
-4. Replace the output path with an absolute path inside your private directory.
-5. For **Local/extension-hosted** sessions instead, use the
-   `github.copilot.chat.otel.` prefix in all four keys. Configure the runtime you use;
-   older builds may not support these settings.
-6. Save settings, restart the relevant session, and perform a small Chat/Agent interaction.
-7. Inspect the output file locally. Do not upload raw telemetry or enable content/identity capture.
-
-**The file is not automatically read by Copilot Stats.** Native exports can contain
-traces, logs, protobuf, cumulative metrics, or different metric names. A verified
-translator is still needed before connecting a native exporter to this receiver.
-Do not assume setting an endpoint and key alone makes them compatible.
-
+An empty card means no supported data has arrived, even if the server is ready.
+Passing data through VS Code's file exporter alone does not send it to this server.
 See the [official VS Code monitoring guide](https://code.visualstudio.com/docs/agents/guides/monitoring-agents)
-for runtime-specific settings, protocols, and collector authentication.
+for runtime-specific exporter settings, and [provider compatibility](../API_COMPATIBILITY.md#vs-code-opentelemetry).
 
-## Accepted metrics and limitations
-
-Compatible clients send `application/json` with `Authorization: Bearer <key>` to
-`/metrics/otlp/v1/metrics`. See [Configuration](../CONFIGURATION.md#limited-otlp-json-ingestion)
-for the exact envelope, units, limits, device IDs, and attribute allowlist.
-
-Supported names are `otel.model_requests`, `otel.tokens.input`, `otel.tokens.output`,
-`otel.chat_messages`, and `otel.agent_sessions`. Logs, traces, gauges, histograms,
-cumulative sums, binary protobuf, and arbitrary metric names are rejected. A successful
-`200` with `{}` means durable acceptance; duplicate point identities are upserted.
-Invalid batches return `400`, missing/invalid keys `401`, rate limits `429`, and storage
-failures `503`.
-
-History starts at ingestion; there is no earlier activity backfill. Devices can have
-distinct `service.instance.id` labels but share the installation's key. When replacing
-that key, update all sending clients and recreate the server to load the changed `.env`:
-
-```bash
-docker compose up -d --force-recreate
-```
-
-Never put prompts, responses, code, paths, or secrets in allowed labels. Inline-completion
-analytics, cached tokens, tool calls, and agent edits are not supported by the current
-metric contract. See [compatibility](../API_COMPATIBILITY.md#vs-code-opentelemetry)
-and [privacy, backups, and rotation](../DEPLOYMENT.md).
+Never export prompts, responses, source code, private paths, or secrets as labels.
+Inline-completion analytics, cache tokens, tool calls, and agent edits are not supported
+by the current five-metric contract. To rotate the key, update the server environment,
+redeploy, and update every sending client. See [rotation and backups](../DEPLOYMENT.md#updating-rotation-and-backups).

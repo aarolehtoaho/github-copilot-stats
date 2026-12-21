@@ -1,16 +1,20 @@
 # Deployment
 
+[All user guides](README.md) · [Choose a provider](providers/README.md)
+
 ## Recommended: Vercel + Neon (hosted, free tiers)
 
 This runs the API and embeddable SVG on Vercel, stores history in Neon PostgreSQL,
 and uses an authenticated Vercel cron job for collection. No personal computer or
 continuously running worker is required. SQLite/Docker remains an alternative below.
 
-Vercel Hobby and Neon Free have usage quotas; this is not unlimited hosting or an SLA.
-Keep both on their free plans and monitor usage. Render's free service is not a substitute
-for persistent SQLite: its filesystem is ephemeral and its free PostgreSQL expires
-after 30 days. See [Vercel Hobby](https://vercel.com/docs/plans/hobby),
-[Neon plans](https://neon.com/docs/introduction/plans), and [Render Free](https://render.com/docs/free).
+Before starting, have a GitHub fork, Vercel and Neon accounts, and the credentials
+from your [provider's setup guide](providers/README.md). No local Python or Docker
+installation is needed. Keep secrets private throughout setup.
+
+Vercel Hobby and Neon Free have usage quotas. Keep both on their free plans and monitor
+usage; free hosting is not unlimited or an SLA. See [Vercel Hobby](https://vercel.com/docs/plans/hobby)
+and [Neon plans](https://neon.com/docs/introduction/plans).
 
 ### 1. Put the application in your GitHub fork
 
@@ -22,13 +26,17 @@ Vercel deploys the committed repository, not uncommitted files on your computer.
 
 1. Sign in to [Neon](https://console.neon.tech/) and create a project on **Free**.
 2. Choose a region near your intended Vercel region.
-3. Open **Connect**, select the database/role, and enable **connection pooling**.
+3. Open **Connect**, select the database/role, and **disable connection pooling**.
 4. Copy the PostgreSQL connection string, including its password and TLS parameters.
    It usually starts with `postgresql://` and includes `sslmode=require`.
 
 That complete string becomes `DATABASE_URL` in Vercel. Do not use the local
 `sqlite:///...` value from `.env.example`. Keep this URL private. A separate database
 or Neon branch should be used for preview/testing deployments.
+
+Use the direct hostname (without `-pooler`) for this deployment. The build runs
+schema migrations using the same `DATABASE_URL` as the application; Neon recommends
+[direct connections for migrations](https://neon.com/docs/connect/connection-pooling).
 
 ### 3. Import your fork into Vercel and enter secrets
 
@@ -43,7 +51,7 @@ Before clicking **Deploy**, add these **Production environment variables**:
 |---|---|
 | `DATA_PROVIDER` | `personal_billing`, `organisation`, or `opentelemetry` |
 | `GITHUB_USERNAME` | Your actual GitHub username |
-| `DATABASE_URL` | The complete Neon connection string |
+| `DATABASE_URL` | The complete direct Neon connection string, with pooling off |
 | `CRON_SECRET` | A new random secret of at least 16 characters; required for all Vercel modes |
 | `GITHUB_TOKEN` | Your GitHub token for billing or managed reports; not required for OTel |
 | `GITHUB_ORGANISATION` or `GITHUB_ENTERPRISE` | Exactly one target, only for managed reports |
@@ -67,7 +75,11 @@ precedence over the local YAML file and is validated against the same schema.
 The private local file is not uploaded or committed. There is no special `.config`
 file: the supported configuration is `config/config.yml` or `PUBLIC_CONFIG_YAML`.
 
-For an easy first personal-billing deployment, use:
+Use the complete YAML example in your selected provider guide:
+[personal billing](providers/PERSONAL_BILLING.md#3-prepare-the-public-configuration),
+[organization/enterprise](providers/ORGANISATION.md#3-prepare-the-public-configuration),
+or [OpenTelemetry](providers/OPENTELEMETRY.md#4-prepare-the-public-configuration).
+For an easy first personal-billing deployment, this is sufficient:
 
 ```yaml
 app:
@@ -80,6 +92,7 @@ data_source:
 card:
   theme: dark
   layout: default
+  number_format: rounded
 ```
 
 Replace the username. After verifying collection, increase `backfill_months` up to
@@ -96,15 +109,40 @@ Neon before deployment. It does not fetch GitHub reports during the build. Missi
 invalid settings fail explicitly; the build never substitutes temporary SQLite storage.
 
 Open `https://YOUR-PROJECT.vercel.app/ready` and confirm a `200` ready response.
+Open `https://YOUR-PROJECT.vercel.app/config` to inspect effective public settings,
+including defaults and the environment-selected username/provider. It excludes secrets,
+database URLs, organization/enterprise targets, and download-host allowlists.
 Open `https://YOUR-PROJECT.vercel.app/YOUR_GITHUB_USERNAME.svg` to see the card.
-An empty card before the first collection is normal.
+An empty card before the first collection is normal. If `/ready` reports both
+`collection.last_attempt_at` and `collection.last_success_at` as `null`, no collection
+attempt has been recorded; loading YAML and deploying do not collect GitHub reports.
 
 The committed cron calls `/api/internal/sync` once daily, at `0 0 * * *` UTC.
 On Hobby, invocation timing can be imprecise; the deployment must be in Production.
-For the first billing/managed collection, open Vercel's **Schedules / Cron Jobs** page
-and use the job's manual run action, then check its logs and reload the card. Vercel
-sends `CRON_SECRET` as a bearer header. Opening this route in a browser without that
+For the first billing/managed collection, select the project in Vercel, then open
+**Observability** in the sidebar, **Schedules**, and the **Cron Jobs** tab.
+See [Managing Cron Jobs](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs).
+Use the job's manual run action, then reload `/ready` and the card.
+Vercel sends `CRON_SECRET` as a bearer header. Opening this route in a browser without that
 header correctly returns `401`; never add the secret to a query string.
+
+If the dashboard has no manual run action, invoke the same endpoint from a trusted
+terminal. This Bash example prompts for the secret without saving its value in shell
+history; do not run it with shell tracing enabled or share the secret:
+
+```bash
+read -r -s -p 'Vercel CRON_SECRET: ' cron_secret
+printf '\n'
+printf 'Authorization: Bearer %s\n' "$cron_secret" |
+  curl --fail-with-body --max-time 300 --header @- \
+    https://YOUR-PROJECT.vercel.app/api/internal/sync
+unset cron_secret
+```
+
+Run this against your production domain over HTTPS. A `completed` response indicates
+success; `partial` or `failed` requires checking invocation logs and `/ready`'s
+`collection.last_error_code`. Repeated calls still respect the provider's minimum
+attempt interval. A `401` means the secret did not match the deployed environment.
 
 Collection is bounded to 240 seconds within a 300-second function. Overlapping runs
 return `409`; source failures/partial results return an error status while preserving
@@ -126,7 +164,28 @@ Keep previews protected as needed; never expose administrative credentials.
 Paste that into your GitHub profile README. Use the stable production domain, not an
 individual preview URL. GitHub may cache images, so display updates may lag collection.
 
-### Updating, rotation, and backups
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| Build fails with `database_error` | Use Neon's direct URL with pooling off, retain TLS parameters, and redeploy. A compute waking in Neon does not prove migrations succeeded. |
+| Empty card; `last_attempt_at` is `null` | No recorded collection attempt. Run the billing/managed cron, or send compatible telemetry. Deploying and opening the SVG do not collect data. |
+| Cannot find cron jobs | Open the project, then **Observability → Schedules → Cron Jobs**, not Settings. Ensure the deployment is Production and cron jobs are enabled. |
+| Manual collection returns `401` | Use the deployed `CRON_SECRET` as a bearer header. A browser request without it is unauthorized. Environment changes require redeployment. |
+| Collection returns `409` | Another collector holds the lock; wait before retrying. |
+| Timeout or stale data | Check invocation logs, use a smaller backfill, and remember immediate retries respect `sync_interval`. |
+| Settings do not match your YAML | Inspect `/config`, verify `PUBLIC_CONFIG_YAML` and environment overrides, then redeploy. |
+| GitHub profile shows an old card | Compare the production SVG directly; GitHub's image proxy can cache it. |
+
+**Partial cards:** `PARTIAL DATA` means successful reports were committed but at
+least one enabled report/month failed. `last_success_at` remains `null` until an
+entire run succeeds, even when values already appear. `invalid_payload` can mean
+an unparseable/invalid response or an unexpected HTTP status; it does not invalidate
+successfully retained reports. Billing invocation logs identify the failed report type
+and month without exposing tokens or report contents. Diagnose that scope rather than
+guessing from the card. `/ready` confirms storage readiness, not complete collection.
+
+## Updating, rotation, and backups
 
 - Push code changes to redeploy. Editing dashboard variables or `PUBLIC_CONFIG_YAML`
   requires a redeployment before the server sees them.

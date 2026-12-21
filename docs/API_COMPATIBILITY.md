@@ -1,5 +1,7 @@
 # Provider Compatibility
 
+[All user guides](README.md) · [Choose a provider](providers/README.md)
+
 Use this guide to check account eligibility, permissions, and data limitations before configuring Copilot Stats.
 
 ## Available features

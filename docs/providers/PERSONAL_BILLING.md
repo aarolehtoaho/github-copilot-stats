@@ -1,48 +1,70 @@
 # Personal billing setup
 
-For hosted deployment without a personal computer, follow [Vercel + Neon](../DEPLOYMENT.md).
-Enter the values below in Vercel's dashboard; Docker/local commands are alternatives.
+[All guides](../README.md) · [Deployment](../DEPLOYMENT.md)
 
-Use a GitHub account billed directly for Copilot, not a managed organization license.
-Create a fine-grained token owned by that account with **Plan: read**. Endpoint access
-depends on account eligibility; synthetic tests do not establish access for your account.
+Use this provider when Copilot is billed directly to your personal GitHub account.
+For a license managed by an organization, use the [managed-account guide](ORGANISATION.md).
+Report access and available fields depend on your account and subscription.
 
-Copy the root environment and YAML examples, then set:
+## 1. Create a GitHub token
 
-```dotenv
-DATA_PROVIDER=personal_billing
-GITHUB_USERNAME=your-github-username
-GITHUB_TOKEN=github_pat_REPLACE_ME
+1. Sign in as the account whose card you want to display.
+2. Open **Settings → Developer settings → Personal access tokens → Fine-grained tokens**.
+3. Generate a token with your own account as resource owner and a suitable expiration.
+4. Under account permissions, grant **Plan: read**. Do not grant unrelated permissions.
+5. Copy the token privately; GitHub only displays it when created.
+
+See [GitHub's billing requirements](https://docs.github.com/en/rest/billing/usage)
+and [account compatibility](../API_COMPATIBILITY.md#personal-billing).
+
+## 2. Prepare the environment variables
+
+In Vercel, add these to the **Production environment**, not to a committed file:
+
+| Variable | Value |
+|---|---|
+| `DATA_PROVIDER` | `personal_billing` |
+| `GITHUB_USERNAME` | Your actual GitHub username |
+| `GITHUB_TOKEN` | The token from step 1 |
+
+The [deployment guide](../DEPLOYMENT.md) adds `DATABASE_URL` and `CRON_SECRET`.
+For local/Docker hosting, put these values in a private `.env` instead.
+
+## 3. Prepare the public configuration
+
+Paste this complete document into Vercel's `PUBLIC_CONFIG_YAML`, replacing the username:
+
+```yaml
+app:
+  username: YOUR_GITHUB_USERNAME
+data_source:
+  provider: personal_billing
+  personal_billing:
+    sync_interval: 24h
+    backfill_months: 1
+    include_ai_credits: true
+    include_premium_requests: true
+    include_total_usage: false
+card:
+  theme: dark
+  layout: default
+  number_format: rounded
 ```
 
-Keep `data_source.provider: personal_billing` in YAML. The default configuration
-collects AI credits and premium requests every six hours, with up to 24 months of
-monthly backfill. Enable `include_total_usage` only if your account has enhanced
-billing access; its overlapping metrics are not added to AI-credit totals.
+Start with one month to keep the first collection short. After it works, increase
+`backfill_months` up to 24 if desired. Enable total usage only if your account supports
+enhanced billing. Report families can overlap and are not added together.
+Secrets belong in their own environment variables, never in this document.
 
-```bash
-docker compose --profile polling up -d --build
-curl --fail http://localhost:8000/ready
-docker compose logs worker
-```
+## 4. Deploy and collect
 
-Open `http://localhost:8000/your-github-username.svg`. Gross, discounts, and net values
-are separate; discounted net zero is not zero usage. Token fields may be absent.
-Amounts have no assumed currency. Failed collections retain previously collected data.
-The token identity must match the configured username. Use separate storage when
-changing accounts rather than mixing history.
+1. Follow [Vercel + Neon deployment](../DEPLOYMENT.md#recommended-vercel--neon-hosted-free-tiers).
+2. Confirm `/ready` reports ready and `/config` shows the intended settings.
+3. Manually run the first cron, then check its logs and reload your SVG.
+4. Add the public SVG URL to your profile README.
 
-Optionally verify the configured account locally:
-
-```bash
-python -m pytest tests/live -k personal --run-live -rs
-```
-
-The check reads `.env` (environment variables override it), validates token identity,
-and fetches the current month's enabled default reports through the real provider.
-It does not write your database or save source payloads. Missing/placeholders skip
-with key names reported; a configured but invalid token or unavailable report fails
-with a sanitized category. Live checks never run in CI.
-
-See [collection options](../CONFIGURATION.md), [account compatibility](../API_COMPATIBILITY.md),
-and [HTTPS, backups, and credential rotation](../DEPLOYMENT.md).
+Billing is monthly reporting, not a real-time event stream. Net zero may mean fully
+discounted usage, not no usage. Token fields can be absent; amounts have no assumed
+currency. A partial collection preserves successful reports and previous history.
+See [troubleshooting](../DEPLOYMENT.md#troubleshooting) and
+[collection settings](../CONFIGURATION.md#personal-billing-collection).
