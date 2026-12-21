@@ -25,7 +25,7 @@ NOW = datetime(2026, 12, 20, 12, tzinfo=UTC)
 def server(tmp_path, monkeypatch):
     clients = []
 
-    def start(provider=ProviderId.PERSONAL_BILLING, migrated=True):
+    def start(provider=ProviderId.PERSONAL_BILLING, migrated=True, public_config_yaml=None):
         url = f"sqlite:///{tmp_path / (provider.value + '.db')}"
         if migrated:
             migration = Config("alembic.ini")
@@ -45,9 +45,11 @@ def server(tmp_path, monkeypatch):
             data_provider=provider,
             github_token="github-secret",
             otel_ingest_token="otel-secret",
+            cron_secret="synthetic-cron-secret",
             github_organisation="demo-org" if provider == ProviderId.ORGANISATION else None,
             database_url=url,
             config_path=config_path,
+            public_config_yaml=public_config_yaml,
         )
         monkeypatch.setattr("app.main.load_settings", lambda: settings)
         client = TestClient(create_app())
@@ -175,6 +177,72 @@ def test_empty_state_and_real_database_readiness(server):
     assert client.get("/health").status_code == 200
     assert client.get("/ready").status_code == 503
     assert "otel-secret" not in client.get("/ready").text
+
+
+@pytest.mark.parametrize("provider", list(ProviderId))
+def test_public_config_reports_effective_yaml_defaults_without_internal_settings(server, provider):
+    client, service = server(
+        provider,
+        public_config_yaml=json.dumps(
+            {
+                "app": {"username": "yaml-user"},
+                "data_source": {
+                    "provider": "personal_billing",
+                    "organisation": {
+                        "organisation": "private-org",
+                        "download_allowed_hosts": ["private.example.com"],
+                    },
+                    "personal_billing": {"backfill_months": 1},
+                    "opentelemetry": {"enabled": True},
+                },
+                "card": {"theme": "midnight"},
+                "api": {"public_json": {"enabled": False}},
+            }
+        ),
+    )
+    response = client.get("/config")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    payload = response.json()
+    assert set(payload) == {"app", "data_source", "stats", "card", "api"}
+    assert payload["app"] == {"username": "alice"}
+    assert payload["data_source"]["provider"] == provider.value
+    assert payload["data_source"]["personal_billing"]["backfill_months"] == 1
+    assert payload["card"]["theme"] == "midnight"
+    assert payload["card"]["layout"] == "default"
+    assert payload["stats"]["history"]["period"] == 30
+    assert payload["api"]["public_json"]["enabled"] is False
+    assert set(payload["data_source"]["organisation"]) == {
+        "scope",
+        "sync_interval",
+        "backfill_days",
+        "max_days_per_sync",
+    }
+    for private in (
+        "github-secret",
+        "otel-secret",
+        "synthetic-cron-secret",
+        service.settings.database_url,
+        "private-org",
+        "private.example.com",
+        "download_allowed_hosts",
+        "public_config_yaml",
+        "cron_secret",
+    ):
+        assert private not in response.text
+
+
+def test_public_config_does_not_access_storage_or_collect(server, monkeypatch):
+    client, service = server(migrated=False)
+
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("Configuration reads must not access storage or collect")
+
+    monkeypatch.setattr(service, "get", unexpected_call)
+    monkeypatch.setattr(service, "check_database", unexpected_call)
+    monkeypatch.setattr("httpx.AsyncClient.request", unexpected_call)
+    assert client.get("/config").status_code == 200
 
 
 def test_security_headers_cover_success_and_error_without_blocking_svg_embedding(server):

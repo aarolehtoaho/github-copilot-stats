@@ -4,12 +4,20 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.schemas import PublicConfigResponse
+
 router = APIRouter()
 
 
 @router.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@router.get("/config", response_model=PublicConfigResponse)
+def public_config(request: Request, response: Response) -> PublicConfigResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return PublicConfigResponse.model_validate(request.app.state.public_config)
 
 
 @router.get("/ready")
